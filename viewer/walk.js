@@ -20,6 +20,7 @@ import { bearing as riverYaw, grid as riverGrid, onBlock, sidewalk, stops } from
 import { placeView } from "./place-view.js";
 import { addHarvardSquare, drawnHere, oldPlaza, paveSquare, squareLamps, squareTrees, twinGlobe, yieldTraffic } from "./harvard-square.js";
 import { nearHarvard, squareBuilding } from "./harvard-square-data.mjs";
+import { createMemorialHall, hallRow, isMemorialHall } from "./campus/memorial-hall.mjs";
 import { addLandmarks, landmarkFor, landmarks } from "./campus/landmarks.mjs";
 import { createFoundryFront, foundryDoor, foundryLot, foundryPhoto, foundryRow, oldFence,
   isFoundry, oldVestibule } from "./foundry.mjs";
@@ -634,15 +635,18 @@ async function buildBlock(seq, x, y, force) {
   const omit = along ? new Set(studies.filter(b => byId.get(b[0]) === b).map(b => b[0])) : null;
   const frontages = !state.plain && state.districts
     ? districtSites(group, x, y, innerWidth < 700, hasModel, drawnHere) : null;
+  // The pilot has only a flat extrusion here. Reserve the landmark for both
+  // the inline renderer and the worker before generating any wall batches.
+  const hall = !state.plain && group.find(isMemorialHall);
   const sites = state.plain ? [] : selectPilot(x, y, 485, omit).filter(({ id }) => {
     const b = byId.get(id);
-    return !b || keep(b);
+    return (!b || keep(b)) && (!hall || hall[0] !== id);
   });
   let buildings;
   if (!force && !state.plain) {
     const ids = new Set(sites.map((site) => site.id));
     const { houses: far, transfer } = shellInputs(group, x, y, (b) =>
-      ids.has(b[0]) || frontages?.has(b[4]) || records?.has(b[4]) || isFoundry(b) || landmarkFor(b) || (along && isAvenueStudy(b)) || (harvard && drawnHere(b)));
+      b === hall || ids.has(b[0]) || frontages?.has(b[4]) || records?.has(b[4]) || isFoundry(b) || landmarkFor(b) || (along && isAvenueStudy(b)) || (harvard && drawnHere(b)));
     if (far.length || sites.length) buildings = requestBuildings(seq, { houses: far, sites }, transfer);
   }
   const riverWork = riverDesign && !state.plain ? riverPatch(x,y) : null;
@@ -687,7 +691,8 @@ async function buildBlock(seq, x, y, force) {
     return;
   }
   const pilot = mountPilot(h, prepared?.pilot ?? buildPilot(sites), finishGlass, sharpness);
-  const ordinary = addLandmarks(h, group, state.plain);
+  if (hall) h.add(createMemorialHall());
+  const ordinary = addLandmarks(h, hall ? group.filter(b => b !== hall) : group, state.plain);
   // Reserve named Avenue facades before houses() draws them. The Avenue's
   // affected map is populated during that draw, too late to decide ownership.
   const reserved = new Set(studies.map(b => b[4]));
@@ -2173,6 +2178,23 @@ async function jump(i, initial = false, targetRow, address) {
     state.angle = (yard ? 32 : 40) * rad;
     state.range = yard ? 375 : 447;
   }
+  if (isMemorialHall(target)) {
+    // Keep the same camera for the source and illustrated silhouettes.
+    const portrait = innerWidth < innerHeight;
+    if (state.roof) {
+      state.yaw = .69;
+      state.angle = 30 * rad;
+      state.range = portrait ? 480 : 425;
+      focusB = [-808, -700];
+    } else {
+      const point = portrait ? [-845, -936] : [-875, -950];
+      if (!walls.inside(...point)) {
+        foot = point;
+        state.yaw = ang((portrait ? -778 : -812) - point[0], -763 - point[1]);
+        state.tilt = (portrait ? 21 : 18) * rad;
+      }
+    }
+  }
   if (dist > 470) {
     state.roof = true;
     updateBikeUI();
@@ -2224,6 +2246,12 @@ async function reportEvidence(panel, b, p) {
     photo.target = "_blank";
     photo.rel = "noopener noreferrer";
   }
+  if (isMemorialHall(b)) {
+    const source = append("a", "Cambridge Historical Commission · Restoration photos ↗");
+    source.href = "https://www.cambridgema.gov/-/media/files/historicalcommission/pdf/awards_2023_slides_sm.pdf#page=77";
+    source.target = "_blank";
+    source.rel = "noopener noreferrer";
+  }
   if (campus) {
     const source = append("a", campus.id === "668-32" ? "MIT Capital Projects ↗" : "Harvard University Archives ↗");
     source.href = campus.id === "668-32" ? "https://capitalprojects.mit.edu/node/34"
@@ -2262,6 +2290,7 @@ function describe(b) {
     matched = !!model && hasModel(b[4]);
   const line = (a, v) => "<dt>" + a + "</dt><dd>" + clean(v) + "</dd>";
   const landmark = !state.plain && landmarkFor(b);
+  const hall = isMemorialHall(b);
   const foundry = !state.plain && isFoundry(b) && matched;
   const redrawn = !state.plain && !avenue?.affected.has(b[4]) && squareBuilding(b);
   const facade = !state.plain && avenue?.affected.get(b[4]);
@@ -2277,6 +2306,7 @@ function describe(b) {
     "Choose Geometry to see the source shape."
     : bankRows?.has(b[4]) ? "Memorial Drive illustration. Façades are approximate. Some roofs use earlier city models. Choose Geometry for the source shape."
     : foundry ? "Illustrated Rogers Street entrance. Choose Geometry for the 2018 city model."
+    : hall && !state.plain ? "Illustrated exterior. Roof patterns, windows and ornament are interpretations. Choose Geometry for the city model."
     : landmark ? "Illustrative architecture. Choose Geometry for the city model."
     : redrawn ? redrawn.note + " Choose Geometry for the city model." : pilot
     ? "Custom facade study from Walk Cambridge. Check Geometry for the city record."
@@ -2285,7 +2315,7 @@ function describe(b) {
       : "A registered city mesh is unavailable here.";
   let html =
     "<h2>" +
-    clean(foundry ? "The Foundry · " + site : landmark ? landmark.title : redrawn ? redrawn.name || site : site) +
+    clean(hall ? "Memorial Hall" : foundry ? "The Foundry · " + site : landmark ? landmark.title : redrawn ? redrawn.name || site : site) +
     "</h2>" +
     (redrawn ? '<p class="campusLinks"><a href="' + clean(redrawn.source) + '" target="_blank" rel="noopener">See the drawings and photos ↗</a></p>' : "") +
     (landmark ? '<p class="campusLinks"><a href="' + landmark.url + '">Explore ' + landmark.place +
@@ -2295,7 +2325,7 @@ function describe(b) {
     (p ? '<div id="envelope"></div>' : "") +
     (b[2] === "BLDG" ? '<div id="walkEvidence" aria-live="polite"></div>' : "") +
     "<dl>" +
-    (landmark ? line("Parcel address",site) : "") +
+    (landmark || hall ? line("Parcel address",site) : "") +
     line("Building ID", b[0] || "Unknown");
   if (p)
     html +=
@@ -2555,6 +2585,12 @@ function controls(locate) {
           hits = [{ lot, label: "The Foundry · 101 Rogers St", building: b[0] },
             ...hits.filter(h => h.lot !== lot && !h.corrected && !h.nearby)];
       }
+    }
+    if (query.length >= 3 && ["memorialhall", "memhall", "sanderstheatre", "sanderstheater", "annenberghall"].some(name => name.startsWith(query))) {
+      const b = byRow.get(hallRow);
+      const lot = b?.[5][0]?.[0];
+      if (isMemorialHall(b) && P[lot]?.[2] === "F_760082_2962301")
+        hits = [{ lot, label: "Memorial Hall · Sanders Theatre", building: b[0] }, ...hits.filter(h => h.lot !== lot && !h.corrected && !h.nearby)];
     }
     const campus = landmarks.filter(l => !query || (query.length >= 3 && l.search.split(" ").some(name => name.startsWith(query))));
     const tunnels = !query || (query.length >= 3 && ["tunnels", "mittunnels", "statatunnels", "mit", "stata"].some(name => name.startsWith(query)));
@@ -2934,7 +2970,7 @@ function controls(locate) {
     showMode();
     setWalk(false);
     await loadBlock(true);
-    if (chosen && (landmarkFor(chosen) || isFoundry(chosen) || squareBuilding(chosen) || districtStudy(chosen))) describe(chosen);
+    if (chosen && (landmarkFor(chosen) || isMemorialHall(chosen) || isFoundry(chosen) || squareBuilding(chosen) || districtStudy(chosen))) describe(chosen);
     trees.visible = !state.roof;
   }
   for (const name of ["textures", "grade"]) {

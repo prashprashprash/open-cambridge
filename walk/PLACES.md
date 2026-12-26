@@ -21,6 +21,8 @@ Choose **Views → Walk Mass Ave** for the [illustrated street at Prospect](MASS
 
 [The Foundry at 101 Rogers Street](FOUNDRY.md) opens directly on Rogers Street. Search for **The Foundry**, click the gold entrance for its history, or choose **Geometry** to see the 2018 model.
 
+[Memorial Hall](MEMORIAL-HALL.md) opens on Cambridge Street facing the transept. Search for **Memorial Hall**, **Sanders Theatre** or **Annenberg Hall**. Choose **Rooftops** to see the patterned roofs.
+
 ## Adding a place
 
 - [places.mjs](../viewer/places.mjs) records the search aliases, street entry, local origin, rotation and path. Choose a connected street and test its name and direction. Street coordinates use local east and north in US survey feet. A model uses metres with Y up. Its path gives camera eye positions and either a fixed direction or a target.
