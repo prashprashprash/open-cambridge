@@ -2,7 +2,7 @@
 // Local feet, +x towards Sanders Theatre, +z towards Cambridge Street. Origin
 // at the center of the tower, aligned with the E-3 mesh's long roof ridge.
 import * as T from "three";
-import { drawSteps, drawEastSteps, ridgeAngle, tower } from "./hall-stairs.mjs";
+import { drawSteps, drawEastSteps, transeptSteps, ridgeAngle, tower } from "./hall-stairs.mjs";
 import { drawEscape } from "./sanders.mjs";
 import { hallMaterial } from "./hall-materials.mjs";
 
@@ -143,13 +143,13 @@ function drawHall() {
   }
   // The two halves of each arch meet in a cusp. Reveal and stone surround
   // stand proud of the glazing, which stays slightly ahead of the backing wall.
-  function arch(x, y, z, w, h, edge, frame = buff, glass = true) {
+  function arch(x, y, z, w, h, edge, frame = buff, glass = true, fill = 0x19151b) {
     const r = w / 2,
       rise = Math.min(w * 0.72, h * 0.57),
       spring = y + h - rise,
       steps = w > 8 ? 12 : 5;
     const pane = glass ? "glass" : "trim",
-      color = glass ? white : 0x19151b;
+      color = glass ? white : fill;
     panel(x, y, z, w, spring - y, color, pane, Math.max(1, h / w));
     for (const sign of sides) {
       const jamb = x + sign * r;
@@ -404,14 +404,17 @@ function drawHall() {
     });
 
   function rose(x, y, z, r) {
-    ring(x, y, z, r, r, black);
+    // The small side rosettes have petals less than a foot across.
+    const segments = r < 4 ? 8 : 16;
+    // The stone rim covers the entire dark border on the small rosettes.
+    if (r * 0.07 > 0.48) ring(x, y, z, r, r, black);
     ring(x, y, z + 0.05, r * 0.93, r * 0.93, 0x354153);
     ring(x, y, z + 0.09, r, 0.48, buff);
     for (let i = 0; i < 8; i++) {
       const a = (pi * i) / 4,
         c = Math.cos(a),
         s = Math.sin(a);
-      ring(x + r * 0.64 * c, y + r * 0.64 * s, z + 0.13, r * 0.249, 0.25, sandstone, 16);
+      ring(x + r * 0.64 * c, y + r * 0.64 * s, z + 0.13, r * 0.249, 0.25, sandstone, segments);
       bar(
         x,
         y,
@@ -573,6 +576,83 @@ function drawHall() {
     });
   }
 
+  function entrance({ width, front, height, rise }) {
+    const stone = 0xb9aa97,
+      edge = 0xe0cdb1,
+      timber = 0x54332c;
+    // Four broad treads with a level landing back to the door.
+    for (let i = 0; i < 4; i++) {
+      const z = front - 1.3 * i,
+        y = height - (3 - i) * rise,
+        rear = i === 3 ? 56.4 : z - 1.3;
+      box(0, -1.4, (z + rear) / 2, width - i * 0.6, y + 1.4, z - rear, stone, "trim", false);
+      panel(0, y - 0.1, z + 0.01, width - i * 0.6, 0.1, edge);
+    }
+    for (const x of [-10.6, 0, 10.6]) {
+      wall(x, front, pi / 2, () => {
+        const bottom = height - 4 * rise;
+        for (const [u, y] of [[-0.8, bottom], [4.75, height]]) box(u, y - 0.7, 0, 0.14, 3.74, 0.14, iron);
+        for (const z of [-0.075, 0.075]) bar(0, bottom + 3, 4, height + 3, z, 0.16, iron);
+        surface("trim", iron, [
+          [0, bottom + 3.08, -0.08], [4, height + 3.08, -0.08],
+          [4, height + 3.08, 0.08], [0, bottom + 3.08, 0.08],
+        ]);
+        for (const [u, y] of [[-0.4, bottom], [4.4, height]]) box(u, y + 2.92, 0, 0.86, 0.16, 0.16, iron);
+      });
+    }
+    // One timber portal with a carved head and two blind stone niches.
+    arch(0, height, 57.1, 11.8, 18 - height, 0.52, sandstone, false);
+    arch(0, height, 57.36, 10.7, 17.42 - height, 0.41, pale, false);
+    arch(0, height, 57.62, 9.55, 16.85 - height, 0.48, buff, false, timber);
+    const lintel = 10.2;
+    box(0, lintel, 57.76, 9.6, 0.31, 0.4, shadow);
+    ring(0, 13.1, 57.73, 2.07, 0.23, copper, 16);
+    for (let k = 0; k < 8; k++) {
+      const a = (k * pi) / 4;
+      ring(1.36 * Math.cos(a), 13.1 + 1.36 * Math.sin(a), 57.8, 0.52, 0.13, brown, 8);
+    }
+    for (const s of sides) {
+      const x = s * 9.4;
+      arch(x, height, 57.19, 5.29, 15 - height, 0.57, buff, false, sandstone);
+      arch(x, height, 57.42, 4.32, 14.26 - height, 0.34, pale, false, buff);
+      peaked(x, 11.18, 57.75, 6.3, 6.86);
+      ring(x, 15.48, 57.78, 0.53, 0.53, shadow, 8);
+      for (const y of [4.06, 7.33]) {
+        panel(x, y, 57.56, 3.1, 2.94, sandstone);
+        box(x, y + 0.18, 57.68, 2.66, 2.55, 0.21, pale, "trim", false);
+      }
+      box(x, height, 57.47, 6.94, 1.1, 2.04, stone);
+      for (const j of [0, 1]) {
+        const u = s * (j + 0.5) * 2.35;
+        panel(u, height, 57.75, 2.26, lintel - height, 0x472823);
+        for (let k = 0; k < 3; k++) {
+          const h = (lintel - height) / 3,
+            y = height + h * k;
+          panel(u, y + 0.24, 57.79, 1.83, h - 0.48, shadow);
+          panel(u, y + 0.43, 57.83, 1.45, h - 0.86, timber);
+        }
+      }
+      box(s * 0.29, height + 3.4, 57.94, 0.11, 0.74, 0.17, copper);
+      const lamp = s * 15;
+      box(lamp, height, 61.3, 1.08, 0.62, 1.08, iron);
+      box(lamp, height + 0.62, 61.3, 0.26, 11, 0.26, iron);
+      // Opal globe, iron collar and domed cap.
+      const point = (i, h, r) => [
+        lamp + r * Math.cos((i * pi) / 4), height + h, 61.3 + r * Math.sin((i * pi) / 4),
+      ];
+      for (let i = 0; i < 8; i++) {
+        const strip = (y, r, top, radius, color) =>
+          surface("trim", color, [
+            point(i, y, r), point(i, top, radius), point(i + 1, top, radius), point(i + 1, y, r),
+          ]);
+        strip(11.48, 0.14, 11.78, 0.39, iron);
+        strip(11.78, 0.39, 12.36, 0.58, 0xffefce);
+        strip(12.36, 0.58, 12.82, 0.56, 0xffefce);
+        surface("trim", iron, [point(i, 12.82, 0.59), point(i, 13.36, 0), point(i + 1, 12.82, 0.59)]);
+      }
+    }
+  }
+
   // Transept, flanked by four steeply capped pavilions.
   masonry(0, 0, 0, 79, 60, 63);
   masonry(0, 0, 0, 30, 62, 113);
@@ -581,7 +661,7 @@ function drawHall() {
     wall(0, 0, sign === 1 ? 0 : pi, () => {
       for (const side of sides) {
         const x = 27.3 * side;
-        masonry(x, 0, 43.7, 24.8, 60, 25.6);
+        masonry(x, -1.6, 43.7, 24.8, 61.6, 25.6);
         taper(x, 43.7, 25.2, 26, 60.6, 42, 3.6, 4, "spire");
         box(x, 102.55, 43.7, 4, 0.76, 4.4, iron);
         finial(x, 103.25, 43.7, 5);
@@ -617,8 +697,8 @@ function drawHall() {
             }
           });
       }
-      // Paired timber doors, carved archivolt and the tracery above it.
-      for (const y of [3, 34.9, 51, 53.5, 56.1, 59, 62]) band(0, y, 56.62, 30);
+      // Transept window and flanking piers.
+      for (const y of [34.9, 51, 53.5, 56.1, 59, 62]) band(0, y, 56.62, 30);
       greatWindow(19, 57.08, 25.3, 32, 5);
       for (const s of sides) {
         const u = 13.85 * s;
@@ -626,18 +706,7 @@ function drawHall() {
         box(u, 2, 57.79, 0.68, 32.8, 0.5, sandstone);
         for (const y of [2, 15, 18, 33]) box(u, y, 57.47, 1.52, 1.2, 1.5, buff);
       }
-      arch(0, 2, 57.22, 22, 15.8, 0.98, sandstone, false);
-      for (const side of sides) {
-        const x = side * 5;
-        arch(x, 2, 57.65, 8.9, 12.4, 0.49, buff, false);
-        for (const k of sides) {
-          const u = x + k * 1.94;
-          panel(u, 2.1, 57.86, 3.73, 9.3, 0x572b22);
-          for (const h of [3, 6.5]) panel(u, h, 57.9, 2.9, 2.55, 0x371c19);
-          box(u - k * 1.3, 5.9, 58, 0.19, 0.62, 0.21, buff);
-        }
-      }
-      for (let i = 0; i < 5; i++) box(0, i * 0.4, 62 - i, 25, 0.42, 2.1, 0xa69583);
+      entrance(sign === 1 ? transeptSteps.south : transeptSteps.north);
       ring(0, 67, 56.8, 2.12, 2.12, black);
       ring(0, 67, 56.87, 2.17, 0.29, buff);
       if (sign === 1) {
@@ -653,10 +722,6 @@ function drawHall() {
           [0, 0.25, 1, 0.25, 1, 1, 0, 1],
         );
         teeth(0, 54.46, 56.98, 27, 42);
-      }
-      for (const s of sides) {
-        box(s * 10.85, 2, 58.25, 0.88, 7.6, 0.94, pale);
-        box(s * 10.85, 9.6, 58.25, 1.38, 0.81, 1.2, buff);
       }
       finial(0, 83.5, 56, 2.9);
     });

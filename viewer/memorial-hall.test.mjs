@@ -6,6 +6,7 @@ import { Box3, Raycaster, Vector3, Group, MeshLambertMaterial, DoubleSide } from
 import { createMemorialHall, hallRow, isMemorialHall } from "./campus/memorial-hall.mjs";
 import { drawGround } from "./ground.js";
 import {
+  hallRetainingWall,
   porticoStep,
   westLocal,
   crossesWall,
@@ -53,10 +54,14 @@ test("the illustrated exterior follows the E-3 envelope and batches by finish", 
     [upper.min.x, -982.57],
     [upper.max.x, -668.19],
     [min.z, 613.08],
-    [max.z, 818.72],
+    [upper.max.z, 818.72],
     [max.y - tower[1], 196.723],
   ])
     assert.ok(Math.abs(drawn - source) < 5, `Expected ${drawn} within 5 ft of ${source}`);
+  // The low south steps project beyond the E-3 wall, as far as deck 2417.
+  const porches = JSON.parse(gunzipSync(readFileSync(new URL("../walk/porches.json.gz", import.meta.url))));
+  const south = porches[hallRow].decks[1].filter((_, i) => i % 2);
+  assert.ok(Math.abs(max.z + Math.min(...south) / 10) < 1);
   assert.ok(hall.children.length <= 8);
   let triangles = 0;
   for (const mesh of hall.children) {
@@ -210,4 +215,36 @@ test("both outer arches open into the same covered passage, clear of doors and s
   for (let i = 0; i < 5; i++) pos = step(pos, westPoint(39, -22));
   assert.ok(Math.abs(westLocal(...pos)[1] + 10) < 4);
   assert.equal(stairHeight(...b), 1.69);
+});
+
+test("both transept flights rise from the path without a wall across the first step", () => {
+  const { walls } = JSON.parse(gunzipSync(readFileSync(new URL("../walk/ancillaries.json.gz", import.meta.url))));
+  const north = walls.find(([id]) => id === 2112);
+  assert.ok(hallRetainingWall(...north));
+  assert.equal(hallRetainingWall(2112, "WALL"), false);
+  assert.equal(hallRetainingWall(169, "RETWALL"), false);
+
+  const hall = createMemorialHall();
+  hall.updateMatrixWorld();
+  for (const [sign, front] of [[-1, 71], [1, 68]]) {
+    for (const x of [-13, -5, 5, 13]) {
+      const height = (d) => {
+        const z = sign * (front - d);
+        const ray = new Raycaster(hall.localToWorld(new Vector3(x, 9, z)), new Vector3(0, -1, 0));
+        const [hit] = ray.intersectObject(hall);
+        const walk = stairHeight(...westPoint(z, -200 - x));
+        if (!hit) {
+          assert.equal(walk, null);
+          return null;
+        }
+        const y = hit.point.y - tower[1];
+        assert.ok(walk !== null && Math.abs(walk - y) < 0.34);
+        return y;
+      };
+      assert.equal(height(-0.7), null);
+      const levels = [0.65, 1.95, 3.25, 4.55, 7].map(height);
+      for (let i = 1; i < 4; i++) assert.ok(levels[i] - levels[i - 1] > 0.4);
+      assert.ok(Math.abs(levels[4] - levels[3]) < 0.01);
+    }
+  }
 });

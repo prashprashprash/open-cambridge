@@ -20,7 +20,7 @@ import { bearing as riverYaw, grid as riverGrid, onBlock, sidewalk, stops } from
 import { placeView } from "./place-view.js";
 import { addHarvardSquare, drawnHere, oldPlaza, paveSquare, squareLamps, squareTrees, twinGlobe, yieldTraffic } from "./harvard-square.js";
 import { nearHarvard, squareBuilding } from "./harvard-square-data.mjs";
-import { crossesWall, stairPatch, hallViews, stairHeight, porticoStep } from "./campus/hall-stairs.mjs";
+import { crossesWall, hallRetainingWall, stairPatch, hallViews, stairHeight, porticoStep } from "./campus/hall-stairs.mjs";
 import { createMemorialHall, hallRow, isMemorialHall } from "./campus/memorial-hall.mjs";
 import { addLandmarks, landmarkFor, landmarks } from "./campus/landmarks.mjs";
 import { createFoundryFront, foundryDoor, foundryLot, foundryPhoto, foundryRow, oldFence,
@@ -672,7 +672,7 @@ async function buildBlock(seq, x, y, force) {
   const foundry = !state.plain && hasModel(foundryRow) && group.find(isFoundry);
   const study = foundry ? { building: foundry, omitVertex: oldVestibule } : null;
   if (!state.plain) streetscape(g, streets, x, y, fixtures, (...run) =>
-    (hall && [1204, 3892, 3893].includes(run[0]) && run[1] === "RETWALL") || (foundry && oldFence(...run)) || oldPlaza(...run) || stationWork(frontages, ...run));
+    (hall && hallRetainingWall(...run)) || (foundry && oldFence(...run)) || oldPlaza(...run) || stationWork(frontages, ...run));
   if (foundry) h.add(createFoundryFront());
   const finishGlass = detail ? mat => reflectSky(mat, lighting.windowSky) : null;
   if (finishGlass) {

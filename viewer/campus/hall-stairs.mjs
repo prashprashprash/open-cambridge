@@ -49,6 +49,15 @@ function eastLocal(e, n) {
   const [u, d] = westLocal(e, n);
   return [-u, -308 - d];
 }
+// Wall 2112 traces the edge of the north landing, including the open
+// stair front. The illustrated steps replace that entire generic run.
+export const hallRetainingWall = (id, kind) =>
+  kind === "RETWALL" && [1204, 2112, 3892, 3893].includes(id);
+
+export const transeptSteps = {
+  north: { width: 42, front: 71, height: 2.7, rise: 0.49 },
+  south: { width: 36, front: 68, height: 2.1, rise: 0.61 },
+};
 const eastDepth = 6.6;
 export const stairPatch = {
   replaceLamp: () => false,
@@ -59,12 +68,15 @@ export const stairPatch = {
       cutGround(b, westLocal, -44, 46, -0.2, 21);
       cutGround(b, eastLocal, -3.75, 3.75, 0, 14);
     }
-    const lawn = new Color(0xffffff);
+    // Join the city footpath to the Cambridge Street landing (deck 2417).
+    const paving = (x, z) => [...westPoint(z, -200 - x), 0.38];
+    const white = new Color(0xffffff);
+    batches.walk.quad(paving(-18, 66), paving(-18, 72.2), paving(18, 72.2), paving(18, 66), white);
     for (let i = 1; i < wallLine.length; i++) {
       const [a, w] = wallLine[i - 1],
         [b, v] = wallLine[i];
       const pt = (u, d) => [...westPoint(u, d), 0.31];
-      batches.grass.quad(pt(a, w), pt(a, 21), pt(b, 21), pt(b, v), lawn);
+      batches.grass.quad(pt(a, w), pt(a, 21), pt(b, 21), pt(b, v), white);
     }
   },
 };
@@ -95,6 +107,10 @@ export function porticoStep(from, step) {
 
 export function stairHeight(east, north) {
   const [u, d] = westLocal(east, north);
+  const steps = u > 0 ? transeptSteps.south : transeptSteps.north;
+  const run = steps.front - Math.abs(u);
+  if (Math.abs(d + 200) < steps.width / 2 && Math.abs(u) >= 56 && run >= 0)
+    return steps.height - steps.rise * Math.max(0, 4 - run / 1.3);
   if (Math.abs(d + 10) < 6.6 && Math.abs(u) < 51.4) return 1.69 - Math.max(0, Math.abs(u) - 47.8) * 0.67;
   if (d <= -308 && d >= -322 && Math.abs(u) < 3.8) return -eastDepth * Math.min(1, (322 + d) / 10);
   if (u < -44 || u > 46 || d < 0 || d >= width(u)) return null;
@@ -130,6 +146,8 @@ function view([x, y], yaw, tilt, focus) {
   return { x, y, yaw: ridgeAngle + yaw, tilt, focus };
 }
 export const hallViews = {
+  "memorial-north": view(westPoint(-88, -186), 2.64, 0.035, westPoint(-57, -200)),
+  "memorial-south": view(westPoint(89, -213), -0.45, 0.045, westPoint(57, -200)),
   portico: view(westPoint(71, -10), 0, 0.26, westPoint(43, -10)),
   arcade: view(westPoint(71, 39), 0.48, 0.06, westPoint(0, 0)),
   loker: view(westPoint(50, 9.7), 0, -0.22, westPoint(0, 6)),
