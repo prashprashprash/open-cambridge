@@ -76,8 +76,26 @@ function drop(distance) {
   const flight = (t) => Math.min(1, Math.max(0, t / run));
   return (depth / 2) * (flight(distance) + flight(distance - run - landing));
 }
+// Only the illustrated west portico is open. Constrain free walking to
+// the clear strip inside the jambs. Check both ends of each movement so
+// a long wheel step cannot cut a corner or enter from the stairwell.
+export function porticoStep(from, step) {
+  const [u, d] = westLocal(...from);
+  if (Math.abs(u) > 75 || d < -40 || d > 18) return null;
+  const [v, e] = westLocal(from[0] + step[0], from[1] + step[1]);
+  const inside = Math.abs(u) <= 50 && Math.abs(d + 10) <= 4;
+  if (inside) {
+    return westPoint(v, Math.min(-6.1, Math.max(-13.9, e)));
+  }
+  const end = Math.sign(u) * 50;
+  if (Math.abs(u) <= 50 || Math.sign(u) * (v - end) > 0 || Math.abs(e + 10) > 3.9) return null;
+  const intersection = d + ((e - d) * (end - u)) / (v - u);
+  return Math.abs(intersection + 10) <= 3.9 ? westPoint(v, e) : null;
+}
+
 export function stairHeight(east, north) {
   const [u, d] = westLocal(east, north);
+  if (Math.abs(d + 10) < 6.6 && Math.abs(u) < 51.4) return 1.69 - Math.max(0, Math.abs(u) - 47.8) * 0.67;
   if (d <= -308 && d >= -322 && Math.abs(u) < 3.8) return -eastDepth * Math.min(1, (322 + d) / 10);
   if (u < -44 || u > 46 || d < 0 || d >= width(u)) return null;
   return -drop(Math.min(u + 44, 46 - u));
@@ -112,6 +130,7 @@ function view([x, y], yaw, tilt, focus) {
   return { x, y, yaw: ridgeAngle + yaw, tilt, focus };
 }
 export const hallViews = {
+  portico: view(westPoint(71, -10), 0, 0.26, westPoint(43, -10)),
   arcade: view(westPoint(71, 39), 0.48, 0.06, westPoint(0, 0)),
   loker: view(westPoint(50, 9.7), 0, -0.22, westPoint(0, 6)),
   sanders: view(eastPoint(2, 53), -Math.PI / 2 - 0.035, 0.29, eastPoint(0, 0)),

@@ -255,15 +255,16 @@ function drawHall() {
   }
 
   // Annenberg Hall. Individual buttresses break up the long stained-glass wall.
-  // Leave a real recess behind the seven arches in the west wall.
-  masonry(-106, 0, 0, 176, 45, 66.6);
-  masonry(-197, 19, 0, 6, 26, 66.6);
-  for (const side of sides) masonry(-197, 0, side * 26.8, 6, 19, 13);
+  // Keep the portico clear under the great window. The two portals face
+  // each other along the passage behind the west arcade.
+  masonry(-100, 0, 0, 164, 45, 66.6);
+  masonry(-191, 19, 0, 18, 26, 66.6);
+  for (const side of sides) masonry(-198.25, 0, side * 26.8, 3.5, 19, 13);
   pitched(-109, 0, 182, 66.6, 45, 41, "nave");
   for (let i = 0; i < 76; i++) box(-199 + 2.13 * i, 86, 0, 0.88, 0.94, 0.54, buff);
   for (const side of sides)
     wall(-110, side * 33.3, side === 1 ? 0 : pi, () => {
-      band(0, 3.4, 0.16, 180);
+      band(10 * side, 3.4, 0.16, 160);
       band(0, 20, 0.17, 180);
       teeth(0, 43.3, 0.1, 180, 125);
       band(0, 44, 0.25, 180);
@@ -276,30 +277,117 @@ function drawHall() {
           const u = x + 7.8 + s * 3;
           arch(u, 21.7, 0.2, 5.1, 17.6, 0.41);
           panel(u, 21.7, 0.26, 0.14, 16.6, iron);
-          sash(u, 7, 0.08, 3.8, 8.4);
-          box(u, 15.4, 0.18, 4.75, 0.82, 0.76, sandstone);
-          box(u, 6.6, 0.18, 4.65, 0.45, 0.73, buff);
+          if (side === 1) {
+            // Only the low basement vents break the brick below the south windows.
+            const vent = x + 7.8 + s * 1.18;
+            panel(vent, 0.15, 0.12, 2.12, 1.95, black);
+            for (let j = 0; j < 4; j++) panel(vent, 0.48 + j * 0.39, 0.17, 2.1, 0.085, 0x685a51);
+            box(vent, 2.08, 0.13, 2.48, 0.31, 0.44, sandstone);
+          } else {
+            sash(u, 7, 0.08, 3.8, 8.4);
+            box(u, 15.4, 0.18, 4.75, 0.82, 0.76, sandstone);
+            box(u, 6.6, 0.18, 4.65, 0.45, 0.73, buff);
+          }
         }
         peaked(x + 7.8, 37, 0.63, 12.2, 5.42, sandstone);
         ring(x + 7.8, 39.8, 0.45, 1.35, 1.35, black, 12);
         ring(x + 7.8, 39.8, 0.49, 1.5, 0.32, buff, 12);
       }
-      // Projecting end porches
-      const x = -80 * side;
-      masonry(x, 0, 7, 19.7, 24, 15);
-      wall(x, 7, pi / 2, () => pitched(0, 0, 15.4, 20, 24, 12, "spire"));
-      arch(x, 2, 14.68, 9.4, 18, 1.14, sandstone, false);
-      band(x, 22.6, 14.65, 20);
-      box(x, -1.52, 15.52, 13.6, 2.02, 2.1, 0xb2a597);
-      masonry(x, -1.52, 7, 19.7, 1.52, 15);
-      box(x, 0.5, 14.99, 13.6, 0.54, 1.18, 0xc7b49f);
-      for (const sign of sides) {
-        const u = x + sign * 2.17;
-        panel(u, 1, 14.8, 4.16, 10.4, 0x532f25);
-        panel(u, 5.2, 14.84, 3.53, 5.72, 0x293236);
-        panel(u, 1.48, 14.84, 3.53, 3.25, 0x38221d);
-        box(x + sign * 0.41, 4.2, 14.95, 0.1, 1.5, 0.19, buff);
-      }
+      wall(-80 * side, 14.5, 0, () => {
+        // Free-standing stone reveals. Each course turns back into the
+        // opening, leaving the entire pointed arch clear down to the steps.
+        for (const sign of sides) {
+          masonry(sign * 7.5, -1.6, -1.3, 5, 25.6, 2.6);
+          masonry(sign * 8.25, -1.6, -8.55, 3.5, 25.6, 11.9);
+          box(sign * 8.25, 3.45, 0.18, 3.65, 0.69, 0.85, buff);
+          box(sign * 8.25, 12.2, 0.18, 3.65, 0.73, 0.85, buff);
+          box(sign * 8.25, 1.2, 0.12, 3.62, 1.05, 0.69, sandstone);
+          for (const [offset, depth, width, color] of [
+            [0, 0, 0.37, pale],
+            [0.37, 0.22, 0.26, sandstone],
+            [0.63, 0.45, 0.48, buff],
+            [1.11, 0.72, 0.25, pale],
+          ]) {
+            box(sign * (5 + offset + width / 2), 1.65, depth / 2, width, 10.55, depth + 0.22, color);
+          }
+          // Pointed opening with a deep soffit and a stepped archivolt.
+          const pt = (i, t, d) => {
+            const angle = (i * pi) / 36;
+            return [
+              sign * (5 + t) * (2 * Math.cos(angle) - 1),
+              12.2 + ((7.12 + t) * Math.sin(angle)) / Math.sin(pi / 3),
+              d,
+            ];
+          };
+          for (let i = 0; i < 12; i++) {
+            const a = pt(i, 0, 0),
+              b = pt(i + 1, 0, 0);
+            for (const d of [0, -2.6])
+              surface("brick", white, [pt(i, 0, d), pt(i + 1, 0, d), [b[0], 24, d], [a[0], 24, d]]);
+            surface("trim", 0x94755e, [a, b, pt(i + 1, 0, -2.6), pt(i, 0, -2.6)]);
+            const mould = (r, R, z, Z, color) =>
+              surface("trim", color, [pt(i, r, z), pt(i + 1, r, z), pt(i + 1, R, Z), pt(i, R, Z)]);
+            mould(0, 0.36, 0.01, 0.23, pale);
+            mould(0.36, 0.67, 0.23, 0.07, sandstone);
+            mould(0.67, 1.1, 0.07, 0.51, buff);
+            mould(1.1, 1.36, 0.51, 0.68, pale);
+            mould(1.36, 1.36, 0.68, 0, sandstone);
+            mould(1.36, 2.02, 0.04, 0.04, i % 3 ? brown : black);
+          }
+          box(sign * 5.78, 11.93, 0.21, 1.7, 0.55, 1.19, pale);
+          box(sign * 5.78, 1.54, 0.21, 1.7, 0.9, 1.19, buff);
+          // Lean stone shoulders on the two corner piers.
+          surface("trim", buff, [
+            [sign * 6.8, 12.22, 0.64],
+            [sign * 9.86, 12.22, 0.64],
+            [sign * 9.86, 8.52, 1.7],
+            [sign * 6.8, 8.52, 1.7],
+          ]);
+          for (const edge of [6.8, 9.86])
+            surface("trim", sandstone, [
+              [sign * edge, 8.52, 0],
+              [sign * edge, 8.52, 1.7],
+              [sign * edge, 12.22, 0.64],
+              [sign * edge, 12.22, 0],
+            ]);
+          masonry(sign * 8.33, -1.6, 0.62, 3.05, 10.14, 1.28);
+          box(sign * 8.33, 8.29, 1, 3.15, 0.48, 1.48, sandstone);
+          box(sign * 8.33, 3.45, 0.83, 3.11, 0.64, 1.25, buff);
+          // Sloping handrails follow the short rise into the portico.
+          wall(sign * 5.77, 0, pi / 2, () => {
+            for (const offset of [-0.07, 0.07]) bar(-3.52, 2.53, -0.03, 4.54, offset, 0.155, iron);
+            surface("trim", iron, [
+              [-3.52, 2.59, -0.07],
+              [-3.52, 2.59, 0.07],
+              [-0.03, 4.6, 0.07],
+              [-0.03, 4.6, -0.07],
+            ]);
+            for (const [X, Y] of [
+              [-3.38, -0.33],
+              [-0.18, 1.62],
+            ])
+              box(X, Y, 0, 0.14, 2.94, 0.14, iron);
+          });
+        }
+        surface("trim", pale, [
+          [-0.37, 20.04, 0.72],
+          [0.37, 20.04, 0.72],
+          [0.62, 21.62, 0.72],
+          [-0.62, 21.62, 0.72],
+        ]);
+        box(0, 21.56, 0.33, 0.73, 0.83, 0.84, buff);
+        wall(0, -7.5, pi / 2, () => pitched(0, 0, 15.4, 20, 24, 12, "spire"));
+        band(0, 22.6, 0.15, 20);
+        box(0, 25.1, 0.28, 5.8, 3.94, 0.45, buff);
+        panel(0, 25.37, 0.53, 5.26, 3.4, pale);
+        finial(0, 35.7, 0, 2.2);
+        for (let k = 0; k < 4; k++) {
+          const h = -0.22 + (1.91 / 3) * k,
+            d = 3.6 - 0.9 * k;
+          box(0, -1.64, d / 2, 13.4, 1.64 + h, d, 0xb1a599);
+          box(0, h - 0.12, d - 0.06, 13.42, 0.135, 0.18, 0xdaccb5);
+        }
+      });
     });
 
   function rose(x, y, z, r) {
@@ -349,9 +437,29 @@ function drawHall() {
       [-47.75, 5.54, 0],
     ]);
     for (const y of [3.58, 3.93]) panel(0, y, 0.17, 95.5, 0.24, black);
-    box(0, 5, -0.61, 40.6, 0.43, 1.4, stone);
+    box(0, 4.45, -2.83, 40.6, 0.96, 5.72, stone);
     box(0, 18.55, -2.91, 40.6, 0.53, 6.04, 0x78513d);
-    panel(0, 4.6, -5.97, 40.6, 14, 0x2c1f1b);
+    // Covered west walk. Place the hall doors on the inward-facing wall,
+    // clear of both street portals. The door layout is illustrative.
+    box(0, -1.61, -10, 95.6, 3.3, 19.8, 0xbeb1a1);
+    box(0, 18.18, -10.5, 90.4, 0.84, 15, 0x724b39);
+    for (let i = -8; i <= 8; i++) box(i * 5.8, 1.69, -10, 0.041, 0.016, 13.1, 0x827266);
+    for (const u of [-40, -29, -18, -6, 6, 18, 29, 40]) {
+      box(u, 17.62, -10, 0.45, 0.56, 13.4, shadow);
+      box(u, 17.26, -10, 1.72, 0.36, 1.72, iron);
+      box(u, 17.12, -10, 1.48, 0.14, 1.48, 0xffdf99);
+    }
+    for (const u of [-12, 12]) {
+      box(u, 1.69, -17.7, 10.64, 11.43, 0.81, sandstone);
+      panel(u, 1.72, -17.26, 9.7, 10.85, shadow);
+      for (const s of sides) {
+        const x = u + s * 2.22;
+        panel(x, 1.75, -17.21, 4.34, 9.84, 0x633b2d);
+        panel(x, 5.1, -17.16, 3.76, 5.92, 0x30404a);
+        panel(x, 2.1, -17.16, 3.76, 2.6, 0x3c241f);
+        box(u + s * 0.51, 4.81, -17.02, 0.12, 1.79, 0.22, buff);
+      }
+    }
     for (const h of [1, 18.9]) band(0, h, 0.16, 95.5);
     for (const h of [20, 44, 67]) band(0, h, 0.12, Math.min(66, (86 - h) * 1.51));
     for (let i = 0; i < 8; i++) {
@@ -382,7 +490,10 @@ function drawHall() {
           const a = curve(k, 0, 0),
             b = curve(k + 1, 0, 0);
           surface("brick", white, [a, b, [b[0], 19, 0], [a[0], 19, 0]]);
-          surface("trim", stone, [a, b, curve(k + 1, 0, -3.15), curve(k, 0, -3.15)]);
+          const rearA = curve(k, 0, -3.15),
+            rearB = curve(k + 1, 0, -3.15);
+          surface("trim", stone, [a, b, rearB, rearA]);
+          surface("brick", white, [rearA, rearB, [b[0], 19, -3.15], [a[0], 19, -3.15]]);
           const rim = (lo, hi, color, d) =>
             surface("trim", color, [
               curve(k, lo, d),

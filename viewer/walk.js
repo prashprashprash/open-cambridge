@@ -20,7 +20,7 @@ import { bearing as riverYaw, grid as riverGrid, onBlock, sidewalk, stops } from
 import { placeView } from "./place-view.js";
 import { addHarvardSquare, drawnHere, oldPlaza, paveSquare, squareLamps, squareTrees, twinGlobe, yieldTraffic } from "./harvard-square.js";
 import { nearHarvard, squareBuilding } from "./harvard-square-data.mjs";
-import { crossesWall, stairPatch, hallViews, stairHeight } from "./campus/hall-stairs.mjs";
+import { crossesWall, stairPatch, hallViews, stairHeight, porticoStep } from "./campus/hall-stairs.mjs";
 import { createMemorialHall, hallRow, isMemorialHall } from "./campus/memorial-hall.mjs";
 import { addLandmarks, landmarkFor, landmarks } from "./campus/landmarks.mjs";
 import { createFoundryFront, foundryDoor, foundryLot, foundryPhoto, foundryRow, oldFence,
@@ -1752,7 +1752,8 @@ function roam(dir, feet) {
   const s = at(),
     from = state.roof && focusB ? focusB : [s.x, s.y],
     step = [dir[0] * feet, dir[1] * feet];
-  const next = state.roof ? [from[0] + step[0], from[1] + step[1]] : walls.move(...from, ...step);
+  const passage = !state.roof && solids?.userData.hall && porticoStep(from, step);
+  const next = state.roof ? [from[0] + step[0], from[1] + step[1]] : passage || walls.move(...from, ...step);
   if (!state.roof && solids?.userData.hall && crossesWall(from, next)) return;
   if (Math.hypot(next[0] - from[0], next[1] - from[1]) < 0.0001) return;
   // Keep the nearest street current for its name, turns and guided travel.
@@ -2327,7 +2328,7 @@ function describe(b) {
     clean(hall ? "Memorial Hall" : foundry ? "The Foundry · " + site : landmark ? landmark.title : redrawn ? redrawn.name || site : site) +
     "</h2>" +
     (redrawn ? '<p class="campusLinks"><a href="' + clean(redrawn.source) + '" target="_blank" rel="noopener">See the drawings and photos ↗</a></p>' : "") +
-    (hall ? '<p class="campusLinks"><a href="#loker">Loker Commons stairs →</a> <a href="#sanders">Sanders Theatre →</a></p>' : '') +
+    (hall ? '<p class="campusLinks"><a href="#portico">West portico →</a> <a href="#loker">Loker Commons stairs →</a> <a href="#sanders">Sanders Theatre →</a></p>' : '') +
     (landmark ? '<p class="campusLinks"><a href="' + landmark.url + '">Explore ' + landmark.place +
       ' in 3D →</a>' + (landmark.id === "668-32" ?
       ' <a href="campus/?site=mit&view=tunnels">See the tunnels →</a>' : '') + '</p>' : "") +
@@ -2975,6 +2976,9 @@ function controls(locate) {
   $("roof").onclick = () => {if(utilities.mode)setUnderground("");changeView(true)};
   async function style(value) {
     if (value === state.plain) return;
+    // The city mesh fills the passage. Step outside before changing to it.
+    if (value && foot && solids?.userData.hall && porticoStep(foot, [0, 0]) && walls.inside(...foot))
+      foot = [hallViews.portico.x, hallViews.portico.y];
     state.plain = value;
     updateLink();
     showMode();

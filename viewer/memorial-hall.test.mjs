@@ -5,7 +5,16 @@ import { gunzipSync } from "node:zlib";
 import { Box3, Raycaster, Vector3, Group, MeshLambertMaterial, DoubleSide } from "three";
 import { createMemorialHall, hallRow, isMemorialHall } from "./campus/memorial-hall.mjs";
 import { drawGround } from "./ground.js";
-import { crossesWall, eastPoint, westPoint, stairPatch, stairHeight, tower } from "./campus/hall-stairs.mjs";
+import {
+  porticoStep,
+  westLocal,
+  crossesWall,
+  eastPoint,
+  westPoint,
+  stairPatch,
+  stairHeight,
+  tower,
+} from "./campus/hall-stairs.mjs";
 import { selectPilot } from "./pilot.js";
 
 test("Memorial Hall resolves to one building and its pilot on parcel 143-17", () => {
@@ -149,4 +158,38 @@ test("Sanders has paired upper and lower landings on the diagonal bays and none 
     for (const h of [12.45, 29.65]) assert.ok(hits.some((y) => Math.abs(y - h) < 0.05));
   }
   assert.deepEqual(landings(112, 0), []);
+});
+
+test("both outer arches open into the same covered passage, clear of doors and sills", () => {
+  const hall = createMemorialHall();
+  hall.updateMatrixWorld();
+  for (const x of [-193, -190, -187]) {
+    const along = new Raycaster(
+      hall.localToWorld(new Vector3(x, 7, 54)),
+      new Vector3(0, 0, -1).transformDirection(hall.matrixWorld),
+      0,
+      108,
+    );
+    assert.equal(along.intersectObject(hall).length, 0);
+  }
+  for (const z of [-45, 0, 45]) {
+    const origin = hall.localToWorld(new Vector3(-190, 7, z));
+    const up = new Raycaster(origin, new Vector3(0, 1, 0));
+    assert.ok(up.intersectObject(hall)[0].distance < 13);
+    const down = new Raycaster(origin, new Vector3(0, -1, 0));
+    assert.ok(Math.abs(down.intersectObject(hall)[0].distance - 5.31) < 0.1);
+  }
+  const step = (from, to) =>
+    porticoStep(
+      from,
+      to.map((v, i) => v - from[i]),
+    );
+  const a = westPoint(56, -10),
+    b = westPoint(39, -10);
+  assert.ok(step(a, b));
+  assert.equal(step(westPoint(55, 2), b), null);
+  let pos = b;
+  for (let i = 0; i < 5; i++) pos = step(pos, westPoint(39, -22));
+  assert.ok(Math.abs(westLocal(...pos)[1] + 10) < 4);
+  assert.equal(stairHeight(...b), 1.69);
 });
