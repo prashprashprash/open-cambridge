@@ -1,3 +1,7 @@
+import { cutUnderpass, drawUnderpass, replacedRun, onRoad, roadStep, roadLevel, overTunnel } from "./campus/underpass.mjs";
+import { scienceRow, createScienceCenter, isScienceCenter } from "./campus/science-center.mjs";
+import { drawSciencePlaza, plazaOwns } from "./campus/science-plaza.mjs";
+import { reviewCamera } from "./review-camera.mjs";
 import { seatEnvelopeGround } from "./envelope-ground.mjs";
 import { showChecks } from "./site-checks.mjs";
 import { scenarioPanel, wireProposal } from "./scenarios.mjs";
@@ -101,6 +105,11 @@ const clean = (t) =>
     .replaceAll("|", ", ");
 const fmt = (x) => Number(x).toLocaleString("en-US", { maximumFractionDigits: 1 });
 const near = (b, x, y, r) => x + r >= b[0] && x - r <= b[2] && y + r >= b[1] && y - r <= b[3];
+const scienceViews = {
+  "science-plaza": {x:-1272,y:-875,yaw:.13,tilt:.15,focus:[-1268,-582]},
+  "underpass": {x:-1030,y:-841,yaw:-1.315,tilt:0,lower:true,focus:[-1314,-787]},
+  "underpass-west": {x:-1595,y:-753,yaw:1.47,tilt:0,lower:true,focus:[-1314,-787]},
+};
 const STREET_NEAR = 0.35; // ft to the near plane while walking
 const city = new T.Scene(),
   cam = new T.PerspectiveCamera(61, 1, STREET_NEAR, 1450),
@@ -134,6 +143,8 @@ let renderer,
   byId,
   byRow,
   pos,
+  lowerRoad = false,
+  reviewLift = 0,
   foot = null, // [east, north] after leaving the mapped centerline
   walls,
   ground,
@@ -625,7 +636,11 @@ async function buildBlock(seq, x, y, force) {
   if (bank) riverStreets ??= localStreets(streets);
   const local = bank ? riverStreets : streets;
   const harvard = !state.plain && nearHarvard(x, y);
-  const points = state.plain ? [] : blockTrees(x, y, along, local);
+  const science = !state.plain && group.find(isScienceCenter);
+  const campusDeck = !!science && illustratedStreet;
+  const customGround = (e,n) => plazaOwns(e,n) || onRoad(e,n);
+  const candidates = state.plain ? [] : blockTrees(x, y, along, local);
+  const points = campusDeck ? candidates.filter(([e, z]) => !customGround(e, -z)) : candidates;
   // Only movement can keep drawing the previous block. Opening the page,
   // jumping to a distant camera or changing modes must never wait on a worker.
   const pending = !force && points.length && requestTrees(seq, points);
@@ -636,22 +651,29 @@ async function buildBlock(seq, x, y, force) {
   const omit = along ? new Set(studies.filter(b => byId.get(b[0]) === b).map(b => b[0])) : null;
   const frontages = !state.plain && state.districts
     ? districtSites(group, x, y, innerWidth < 700, hasModel, drawnHere) : null;
-  // The pilot has only a flat extrusion here. Reserve the landmark for both
-  // the inline renderer and the worker before generating any wall batches.
+  // Reserve both campus studies in the inline renderer and the worker.
+  // The registered pilot and custom exterior would otherwise overlap.
   const hall = !state.plain && group.find(isMemorialHall);
   const sites = state.plain ? [] : selectPilot(x, y, 485, omit).filter(({ id }) => {
     const b = byId.get(id);
-    return (!b || keep(b)) && (!hall || hall[0] !== id);
+    return (!b || keep(b)) && hall?.[0] !== id && science?.[0] !== id;
   });
   let buildings;
   if (!force && !state.plain) {
     const ids = new Set(sites.map((site) => site.id));
     const { houses: far, transfer } = shellInputs(group, x, y, (b) =>
-      b === hall || ids.has(b[0]) || frontages?.has(b[4]) || records?.has(b[4]) || isFoundry(b) || landmarkFor(b) || (along && isAvenueStudy(b)) || (harvard && drawnHere(b)));
+      b === hall || b === science || ids.has(b[0]) || frontages?.has(b[4]) || records?.has(b[4]) || isFoundry(b) || landmarkFor(b) || (along && isAvenueStudy(b)) || (harvard && drawnHere(b)));
     if (far.length || sites.length) buildings = requestBuildings(seq, { houses: far, sites }, transfer);
   }
   const riverWork = riverDesign && !state.plain ? riverPatch(x,y) : null;
-  const fittings = drawGround(g, local, water, x, y, nextMats, riverWork ?? (hall ? stairPatch : null), along, bank, false, harvard ? twinGlobe : undefined, finish);
+  const groundStudy = campusDeck ? {
+    replaceLamp: customGround,
+    build(group, batches) {
+      if (hall) stairPatch.build(group, batches);
+      cutUnderpass(batches);
+    },
+  } : riverWork ?? (hall ? stairPatch : null);
+  const fittings = drawGround(g, local, water, x, y, nextMats, groundStudy, along, bank, false, harvard ? twinGlobe : undefined, finish);
   if (finish) {
     drawTactile(g, x, y);
     rampGrades(g, x, y);
@@ -672,7 +694,7 @@ async function buildBlock(seq, x, y, force) {
   const foundry = !state.plain && hasModel(foundryRow) && group.find(isFoundry);
   const study = foundry ? { building: foundry, omitVertex: oldVestibule } : null;
   if (!state.plain) streetscape(g, streets, x, y, fixtures, (...run) =>
-    (hall && hallRetainingWall(...run)) || (foundry && oldFence(...run)) || oldPlaza(...run) || stationWork(frontages, ...run));
+    (campusDeck && replacedRun(...run)) || (hall && hallRetainingWall(...run)) || (foundry && oldFence(...run)) || oldPlaza(...run) || stationWork(frontages, ...run));
   if (foundry) h.add(createFoundryFront());
   const finishGlass = detail ? mat => reflectSky(mat, lighting.windowSky) : null;
   if (finishGlass) {
@@ -696,7 +718,8 @@ async function buildBlock(seq, x, y, force) {
     h.userData.hall = createMemorialHall();
     h.add(h.userData.hall);
   }
-  const ordinary = addLandmarks(h, hall ? group.filter(b => b !== hall) : group, state.plain);
+  if (science) h.add(createScienceCenter());
+  const ordinary = addLandmarks(h, group.filter(b => b !== hall && b !== science), state.plain);
   // Reserve named Avenue facades before houses() draws them. The Avenue's
   // affected map is populated during that draw, too late to decide ownership.
   const reserved = new Set(studies.map(b => b[4]));
@@ -751,6 +774,11 @@ async function buildBlock(seq, x, y, force) {
   street?.finish();
   seatBuildings(h, terrain, { find: (row) => byRow.get(row), byId: (id) => byId.get(id),
     streets, mats: nextMats, plain: state.plain, sites: terrainSites });
+  if (campusDeck) {
+    g.userData.underpass = true;
+    drawUnderpass(g, terrain);
+    drawSciencePlaza(g, terrain);
+  }
   groundMats = street?.mats ?? nextMats;
   if (!state.plain) {
     const flora = greenery(T, t, 0, { castShadows: true });
@@ -1508,8 +1536,9 @@ function draw() {
     const riding = bikeActive();
     const hall = solids?.userData.hall;
     const stair = hall && stairHeight(s.x, s.y);
-    const level = stair == null ? terrain.elevationAt(s.x, s.y) : hall.position.y + stair - .35;
-    const eyeY = level + (riding ? BIKE_EYE_HEIGHT + bike.bob : WALK_EYE_HEIGHT);
+    const road = ground?.userData.underpass ? roadLevel(terrain, s.x, s.y, lowerRoad || !foot) : null;
+    const level = road ?? (stair == null ? terrain.elevationAt(s.x, s.y) : hall.position.y + stair - .35);
+    const eyeY = level + reviewLift + (riding ? BIKE_EYE_HEIGHT + bike.bob : WALK_EYE_HEIGHT);
     cam.up.set(0, 1, 0);
     // Keep the eye at the same elevation when comparing the two views.
     const floor = ((riverDesign&&!state.plain) || onRiverWalk()) ? walkingHeight(s.x,s.y) : 0;
@@ -1703,6 +1732,16 @@ function step(feet) {
   if (foot) {
     const rail = nav.sample(pos);
     const result = rejoin(walls, foot, rail, feet);
+    // Auto-walk rejoins the closest street. A plaza visitor can be only
+    // inches from the mapped centerline in plan while a full level above it.
+    const aboveRoad = !lowerRoad && (overTunnel(...foot) || (overTunnel(rail.x, rail.y) && !onRoad(...foot)));
+    if (!state.roof && ground?.userData.underpass &&
+        (aboveRoad || !moveBetweenLevels(foot, result.foot ?? [rail.x, rail.y]))) {
+      setWalk(false);
+      pauseRide();
+      notice("Cambridge Street runs below the plaza. Use WASD or scroll to stay on the plaza.");
+      return;
+    }
     if (result.blocked || (solids?.userData.hall && crossesWall(foot, result.foot ?? [rail.x, rail.y]))) {
       setWalk(false);
       pauseRide();
@@ -1735,6 +1774,13 @@ function step(feet) {
 }
 // Held keys and the wheel move relative to the camera, not the street.
 const farthest = 700; // ft from any mapped street
+function moveBetweenLevels(from,to) {
+  if (!ground?.userData.underpass) return true;
+  const lower = roadStep(from, to, lowerRoad || !foot);
+  if (lower === null) return false;
+  lowerRoad = lower;
+  return true;
+}
 function roam(dir, feet) {
   if (placeBusy) return;
   if (localView) {
@@ -1756,6 +1802,7 @@ function roam(dir, feet) {
   const next = state.roof ? [from[0] + step[0], from[1] + step[1]] : passage || walls.move(...from, ...step);
   if (!state.roof && solids?.userData.hall && crossesWall(from, next)) return;
   if (Math.hypot(next[0] - from[0], next[1] - from[1]) < 0.0001) return;
+  if (!state.roof && !moveBetweenLevels(from, next)) return;
   // Keep the nearest street current for its name, turns and guided travel.
   const road = nav.nearest(...next, { dx: Math.sin(state.yaw), dy: Math.cos(state.yaw) });
   if (road.dist > farthest && road.dist > nav.nearest(...from).dist) return;
@@ -1812,7 +1859,7 @@ function frame() {
     } else if (out.moved > 1e-5) {
       const next = [out.x, out.y];
       const road = nav.nearest(...next, { dx: Math.sin(state.yaw), dy: Math.cos(state.yaw) });
-      if (!(solids?.userData.hall && crossesWall([s.x, s.y], next)) && (road.dist <= farthest || road.dist <= nav.nearest(s.x, s.y).dist)) {
+      if (!(solids?.userData.hall && crossesWall([s.x, s.y], next)) && (road.dist <= farthest || road.dist <= nav.nearest(s.x, s.y).dist) && moveBetweenLevels([s.x,s.y], next)) {
         clearTurn();
         pos = road;
         foot = next;
@@ -2073,6 +2120,8 @@ function approach(x, y, street) {
 }
 // Some doors have no lot, such as a park or kiosk in the street. Show the City's point alone.
 async function goPoint(x, y, address = "", building, riverbend = false, stop) {
+  lowerRoad = false;
+  reviewLift = 0;
   if(network?.mode)setNetwork("",false);
   releasePlace(false);
   setWalk(false);
@@ -2091,7 +2140,9 @@ async function goPoint(x, y, address = "", building, riverbend = false, stop) {
     state.tilt = stop.tilt;
     state.range = 220;
     pos = nav.nearest(x, y, { dx: Math.sin(stop.yaw), dy: Math.cos(stop.yaw) });
-    foot = walls.inside(x, y) ? null : [x, y];
+    lowerRoad = !!stop.lower || (onRoad(x,y) && !overTunnel(x,y));
+    reviewLift = stop.lift ?? 0;
+    foot = stop.lift != null || !walls.inside(x, y) ? [x, y] : null;
   } else {
     approach(x, y, splitAddress(address).street);
     const s = at();
@@ -2117,6 +2168,8 @@ async function goPoint(x, y, address = "", building, riverbend = false, stop) {
   dirty = true;
 }
 async function jump(i, initial = false, targetRow, address) {
+  lowerRoad = false;
+  reviewLift = 0;
   if(network?.mode)setNetwork("",false);
   releasePlace(false);
   setWalk(false);
@@ -2205,7 +2258,21 @@ async function jump(i, initial = false, targetRow, address) {
       }
     }
   }
-  if (dist > 470) {
+  if (isScienceCenter(target)) {
+    const view = scienceViews["science-plaza"];
+    focusB = view.focus;
+    if (state.roof) {
+      state.yaw = -.53;
+      state.angle = 34 * rad;
+      state.range = 525;
+    } else {
+      foot = [view.x, view.y];
+      pos = nav.nearest(...foot);
+      state.yaw = view.yaw;
+      state.tilt = view.tilt;
+    }
+  }
+  if (dist > 470 && !isScienceCenter(target)) {
     state.roof = true;
     updateBikeUI();
     focusB = [p[3], p[4]];
@@ -2300,7 +2367,7 @@ function describe(b) {
     matched = !!model && hasModel(b[4]);
   const line = (a, v) => "<dt>" + a + "</dt><dd>" + clean(v) + "</dd>";
   const landmark = !state.plain && landmarkFor(b);
-  const hall = isMemorialHall(b);
+  const hall = isMemorialHall(b), science = isScienceCenter(b);
   const foundry = !state.plain && isFoundry(b) && matched;
   const redrawn = !state.plain && !avenue?.affected.has(b[4]) && squareBuilding(b);
   const facade = !state.plain && avenue?.affected.get(b[4]);
@@ -2316,6 +2383,7 @@ function describe(b) {
     "Choose Geometry to see the source shape."
     : bankRows?.has(b[4]) ? "Memorial Drive illustration. Façades are approximate. Some roofs use earlier city models. Choose Geometry for the source shape."
     : foundry ? "Illustrated Rogers Street entrance. Choose Geometry for the 2018 city model."
+    : science && !state.plain ? "Illustrated exterior and plaza. The façades, entrance details and underpass depth are approximate. Choose Geometry to see the city footprint."
     : hall && !state.plain ? "Illustrated exterior. Roof patterns, windows and ornament are interpretations. Choose Geometry for the city model."
     : landmark ? "Illustrative architecture. Choose Geometry for the city model."
     : redrawn ? redrawn.note + " Choose Geometry for the city model." : pilot
@@ -2325,9 +2393,10 @@ function describe(b) {
       : "A registered city mesh is unavailable here.";
   let html =
     "<h2>" +
-    clean(hall ? "Memorial Hall" : foundry ? "The Foundry · " + site : landmark ? landmark.title : redrawn ? redrawn.name || site : site) +
+    clean(science ? "Science Center · Zimmer Hall" : hall ? "Memorial Hall" : foundry ? "The Foundry · " + site : landmark ? landmark.title : redrawn ? redrawn.name || site : site) +
     "</h2>" +
     (redrawn ? '<p class="campusLinks"><a href="' + clean(redrawn.source) + '" target="_blank" rel="noopener">See the drawings and photos ↗</a></p>' : "") +
+    (science ? '<p class="campusLinks"><a href="#science-plaza">Science Center Plaza →</a> <a href="#underpass">Cambridge Street underpass →</a></p>' : '') +
     (hall ? '<p class="campusLinks"><a href="#portico">West portico →</a> <a href="#loker">Loker Commons stairs →</a> <a href="#sanders">Sanders Theatre →</a></p>' : '') +
     (landmark ? '<p class="campusLinks"><a href="' + landmark.url + '">Explore ' + landmark.place +
       ' in 3D →</a>' + (landmark.id === "668-32" ?
@@ -2603,6 +2672,12 @@ function controls(locate) {
       if (isMemorialHall(b) && P[lot]?.[2] === "F_760082_2962301")
         hits = [{ lot, label: "Memorial Hall · Sanders Theatre", building: b[0] }, ...hits.filter(h => h.lot !== lot && !h.corrected && !h.nearby)];
     }
+    if (query.length >= 3 && ["sciencecenter", "harvardsciencecenter", "zimmerhall"].some(name => name.startsWith(query))) {
+      const b = byRow.get(scienceRow);
+      const lot = b?.[5][0]?.[0];
+      if (isScienceCenter(b) && P[lot]?.[2] === "F_759365_2962999")
+        hits = [{ lot, label: "Science Center · Zimmer Hall", building: b[0] }, ...hits.filter(h => h.lot !== lot && !h.corrected && !h.nearby)];
+    }
     const campus = landmarks.filter(l => !query || (query.length >= 3 && l.search.split(" ").some(name => name.startsWith(query))));
     const tunnels = !query || (query.length >= 3 && ["tunnels", "mittunnels", "statatunnels", "mit", "stata"].some(name => name.startsWith(query)));
     const matches=matchPlaces(query);
@@ -2625,9 +2700,11 @@ function controls(locate) {
               "</small></button>",
           )
           .join("");
-    if (campus.length || tunnels) {
+    const crossing = query.length >= 3 && ["cambridgestreetunderpass", "underpass", "sciencecenterplaza", "scienceplaza"].some(name => name.startsWith(query));
+    if (campus.length || tunnels || crossing) {
       const link = (url, name, label) => '<button data-campus="' + url + '">' + name + '<small>' + label + '</small></button>';
-      const items = campus.map(l => link(l.url,l.title,l.place)).join("") +
+      const items = (crossing ? (query.startsWith("sci") ?
+        link("#science-plaza","Science Center Plaza","Harvard") : link("#underpass","Cambridge Street underpass","Harvard")) : "") + campus.map(l => link(l.url,l.title,l.place)).join("") +
         (tunnels ? link("campus/?site=mit&view=tunnels","MIT tunnels","Cutaway") : "");
       list.innerHTML = (query ? "" : "<span>Explore a campus</span>") + items + (hits.length ? list.innerHTML : "");
     }
@@ -2685,7 +2762,10 @@ function controls(locate) {
     if (btn) {
       q.blur();
       if (btn.dataset.place)goPlace(placeFor(btn.dataset.place)).catch(error);
-      else if (btn.dataset.campus) location.assign(btn.dataset.campus);
+      else if (btn.dataset.campus) {
+        list.replaceChildren();
+        location.assign(btn.dataset.campus);
+      }
       else {
         const { lot, label, building, point } = found[+btn.dataset.hit];
         if (point) return void goPoint(...point, label, building).catch(error);
@@ -2984,7 +3064,7 @@ function controls(locate) {
     showMode();
     setWalk(false);
     await loadBlock(true);
-    if (chosen && (landmarkFor(chosen) || isMemorialHall(chosen) || isFoundry(chosen) || squareBuilding(chosen) || districtStudy(chosen))) describe(chosen);
+    if (chosen && (landmarkFor(chosen) || isMemorialHall(chosen) || isScienceCenter(chosen) || isFoundry(chosen) || squareBuilding(chosen) || districtStudy(chosen))) describe(chosen);
     trees.visible = !state.roof;
   }
   for (const name of ["textures", "grade"]) {
@@ -3324,6 +3404,9 @@ async function start() {
     }
   }
   async function locateStreet() {
+    lowerRoad = false;
+    reviewLift = 0;
+    delete $("scene").dataset.camera;
     const requestedHash = location.hash;
     const [loc, ...modes] = requestedHash.slice(1).split("~");
     const stop = loc.startsWith("massave=") && avenuePlace(nav, loc.slice(8));
@@ -3338,6 +3421,16 @@ async function start() {
     riverRoute=null;riverDesign=false;$("riverStop").value="";
     state.plain = modes.includes("geometry");
     state.roof = modes.includes("roof");
+    if (Object.hasOwn(scienceViews,loc) && isScienceCenter(byRow.get(scienceRow))) {
+      const stop = scienceViews[loc];
+      return goPoint(stop.x,stop.y,"",null,false,stop);
+    }
+    const camera = reviewCamera(loc, modes);
+    if (camera) {
+      await goPoint(camera.x, camera.y, "", null, false, camera);
+      if (requestedHash === location.hash) $("scene").dataset.camera = loc;
+      return;
+    }
     const crossing = loc.startsWith("crossing=") && crossingView(loc.slice(9));
     if (crossing) return goPoint(crossing.x, crossing.y, "", null, false, crossing);
     const view = loc.startsWith("district=") && districtStop(loc.slice(9));

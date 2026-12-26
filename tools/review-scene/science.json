@@ -1,0 +1,26 @@
+{
+  "title": "Science Center and plaza",
+  "sources": [
+    { "name": "City of Cambridge · tunnel plans, page 3", "url": "https://www.cambridgema.gov/-/media/files/publicworksdepartment/engineering/cityprojects/cambridgetunnel/cambridgetunnelplans.pdf#page=3" },
+    { "name": "Cambridge GIS · retaining walls", "url": "https://www.cambridgema.gov/gis/gisdatadictionary/basemap/basemap_walls" },
+    { "name": "Stoss · Harvard Plaza plan and photographs", "url": "https://www.stoss.net/projects/campus-institutional/harvard-plaza" },
+    { "name": "The Cultural Landscape Foundation · Tanner Fountain", "url": "https://www.tclf.org/landscapes/tanner-fountain" },
+    { "name": "Science Center panorama · Wikimedia Commons", "url": "https://commons.wikimedia.org/wiki/File:Harvard_University_Science_Center_-_panorama.jpg" },
+    { "name": "Society of Architectural Historians · Science Center", "url": "https://sah-archipedia.org/buildings/MA-01-NY2" }
+  ],
+  "views": [
+    { "id": "east", "camera": [-1030, -867, -1.315, 0], "mode": "lower", "check": "East approach. Check the downward grade, retaining walls and clearance below the deck." },
+    { "id": "below", "camera": [-1260, -811, -1.315, 0], "mode": "lower", "check": "Under the plaza. Check the ceiling, lane markings, daylight at the exit and any objects piercing the roof." },
+    { "id": "west", "camera": [-1595, -753, 1.47, 0], "mode": "lower", "check": "West approach. Check the split, portal edge and connections to the surface streets." },
+    { "id": "plaza", "camera": [-1272, -875, 0.13, 0.15], "check": "Walk north from the Yard. Check the plaza surface, Science Center silhouette and route to the doors." },
+    { "id": "fountain", "camera": [-1131, -773, -0.805, -0.065], "check": "Tanner Fountain. Check the boulder arrangement, path edges and legs of any furniture near the paving." },
+    { "id": "entry", "camera": [-1210, -751, -0.27, 0.22], "check": "Front entrance. Check columns, door thresholds, glazing and overhead structure." },
+    { "id": "roofs", "camera": [-1050, -952, -0.53, -0.59, 282], "check": "Roofline and site plan. Check the terraces, observatories, adjoining paths and both ends of the underpass." },
+    { "id": "east-wing", "camera": [-904.584, -565.15, -1.571, 0.27], "check": "Generated east view. Check the Oxford Street corner, glass and extent of the projecting floors." },
+    { "id": "west-wing", "camera": [-1523, -672, 0.85, 0.19], "check": "West elevation. Check connections at each oblique corner, the base of the facade and roofline." },
+    { "id": "north", "camera": [-1300, -315, 3.04, 0.24], "check": "North elevation. Check window spacing and wall finishes around corners." },
+    { "id": "north-above", "camera": [-1330, -342, 2.83, -0.335, 100], "check": "Look across the neighboring roofs to see the north facade where trees and adjacent buildings block the street view." },
+    { "id": "phone", "camera": [-1272, -875, 0.13, 0.15], "device": "phone", "check": "Repeat the approach in portrait. Check controls, visibility and clipping." },
+    { "id": "geometry", "camera": [-1050, -952, -0.53, -0.59, 282], "mode": "geometry", "check": "Control view. The underlying city geometry should remain unchanged." }
+  ]
+}

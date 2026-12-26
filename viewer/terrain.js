@@ -525,6 +525,8 @@ export function seatBuildings(group, terrain, { find, byId, streets, mats, plain
       const b = find(d.landmarkRow);
       if (!b) continue;
       root.position.y += site(b).base;
+      // A landmark with walls extending below grade owns its thresholds.
+      if (!plain && root.userData.ownFoundation) continue;
       for (const polygon of b[3])
         for (const ring of polygon)
           for (let i = 0; i < ring.length; i += 2) {
