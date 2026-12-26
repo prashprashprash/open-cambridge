@@ -28,7 +28,7 @@ function random(seed) {
 // Precast planks laid perpendicular to the tunnel. A tighter running bond
 // and a red tint distinguish the walk outside the Yard fence.
 const textures = new Map();
-function pavers(kind) {
+export function pavers(kind) {
   if (textures.has(kind)) return textures.get(kind);
   const brick = kind === "brick",
     asphalt = kind === "asphalt";
@@ -77,14 +77,14 @@ export function drawSciencePlaza(group, terrain) {
   const rand = random(1984),
     tau = Math.PI * 2;
   const h = (x, y) => terrain.elevationAt(...plan(x, y)) + 0.5;
-  function pave(name, outline, kind = "concrete") {
+  function pave(name, outline, kind = "concrete", height = 0.5) {
     const brick = kind === "brick";
     const pos = [],
       uv = [],
       span = brick ? 10 : 16;
     const points = outline.map(([x, y]) => {
       const [e, n] = plan(x, y);
-      pos.push(e, 0.5, -n);
+      pos.push(e, height, -n);
       uv.push((brick ? y : x) / span, (brick ? x : y) / span);
       return new T.Vector2(x, y);
     });
@@ -138,6 +138,11 @@ export function drawSciencePlaza(group, terrain) {
     ],
     "asphalt",
   );
+  // Inset aligned with the Science Center, whose facade crosses the
+  // deck at an angle. Keep the brick and border just above the apron.
+  const inset = [[236.16, 97.82], [262.95, 113.42], [268.99, 103.05], [242.2, 87.45]];
+  pave("South entrance · border", inset, "concrete", 0.54);
+  pave("South entrance · brick", [[237.7,97.55], [262.44,111.95], [267.51,103.23], [242.77,88.83]], "brick", 0.57);
   pave(
     "Yard brick walk",
     [

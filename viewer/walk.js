@@ -1,5 +1,7 @@
 import { cutUnderpass, drawUnderpass, replacedRun, onRoad, roadStep, roadLevel, overTunnel } from "./campus/underpass.mjs";
-import { scienceRow, createScienceCenter, isScienceCenter } from "./campus/science-center.mjs";
+import { scienceRow, scienceWalls, createScienceCenter, isScienceCenter } from "./campus/science-center.mjs";
+import { drawEastApproach, eastApproachLevel, eastOwns, eastReplacedRun } from "./campus/science-east-entry.mjs";
+import { drawWestApproach, westApproachLevel } from "./campus/science-west-entry.mjs";
 import { drawSciencePlaza, plazaOwns } from "./campus/science-plaza.mjs";
 import { reviewCamera } from "./review-camera.mjs";
 import { seatEnvelopeGround } from "./envelope-ground.mjs";
@@ -106,6 +108,10 @@ const clean = (t) =>
 const fmt = (x) => Number(x).toLocaleString("en-US", { maximumFractionDigits: 1 });
 const near = (b, x, y, r) => x + r >= b[0] && x - r <= b[2] && y + r >= b[1] && y - r <= b[3];
 const scienceViews = {
+  "science-south": {x:-1219.552,y:-734.709,yaw:-.273,tilt:.12,focus:[-1268,-582]},
+  "science-east": {x:-1073.43,y:-478.023,yaw:-2.055,tilt:.04,focus:[-1268,-582]},
+  "science-west": {x:-1534.568,y:-603.904,yaw:1.298,tilt:.11,focus:[-1268,-582]},
+  "science-north": {x:-1298.51,y:-449.43,yaw:2.869,tilt:.1,focus:[-1268,-582]},
   "science-plaza": {x:-1272,y:-875,yaw:.13,tilt:.15,focus:[-1268,-582]},
   "underpass": {x:-1030,y:-841,yaw:-1.315,tilt:0,lower:true,focus:[-1314,-787]},
   "underpass-west": {x:-1595,y:-753,yaw:1.47,tilt:0,lower:true,focus:[-1314,-787]},
@@ -638,9 +644,17 @@ async function buildBlock(seq, x, y, force) {
   const harvard = !state.plain && nearHarvard(x, y);
   const science = !state.plain && group.find(isScienceCenter);
   const campusDeck = !!science && illustratedStreet;
-  const customGround = (e,n) => plazaOwns(e,n) || onRoad(e,n);
+  const customGround = (e,n) => plazaOwns(e,n) || eastOwns(e,n) || onRoad(e,n);
   const candidates = state.plain ? [] : blockTrees(x, y, along, local);
   const points = campusDeck ? candidates.filter(([e, z]) => !customGround(e, -z)) : candidates;
+  // The west stair plan places this tree in the bed south of the stairs.
+  // Move only its rendered crown and trunk clear of the new canopy.
+  if (campusDeck) for (const p of points) {
+    if (p[0] === -1490.7 && p[1] === 606) {
+      p[0] += 1.65;
+      p[1] += 5.8;
+    }
+  }
   // Only movement can keep drawing the previous block. Opening the page,
   // jumping to a distant camera or changing modes must never wait on a worker.
   const pending = !force && points.length && requestTrees(seq, points);
@@ -694,7 +708,7 @@ async function buildBlock(seq, x, y, force) {
   const foundry = !state.plain && hasModel(foundryRow) && group.find(isFoundry);
   const study = foundry ? { building: foundry, omitVertex: oldVestibule } : null;
   if (!state.plain) streetscape(g, streets, x, y, fixtures, (...run) =>
-    (campusDeck && replacedRun(...run)) || (hall && hallRetainingWall(...run)) || (foundry && oldFence(...run)) || oldPlaza(...run) || stationWork(frontages, ...run));
+    (campusDeck && (replacedRun(...run) || eastReplacedRun(...run))) || (hall && hallRetainingWall(...run)) || (foundry && oldFence(...run)) || oldPlaza(...run) || stationWork(frontages, ...run));
   if (foundry) h.add(createFoundryFront());
   const finishGlass = detail ? mat => reflectSky(mat, lighting.windowSky) : null;
   if (finishGlass) {
@@ -718,7 +732,8 @@ async function buildBlock(seq, x, y, force) {
     h.userData.hall = createMemorialHall();
     h.add(h.userData.hall);
   }
-  if (science) h.add(createScienceCenter());
+  const scienceMesh = science && createScienceCenter(terrain.enabled, finishGlass);
+  if (scienceMesh) h.add(scienceMesh);
   const ordinary = addLandmarks(h, group.filter(b => b !== hall && b !== science), state.plain);
   // Reserve named Avenue facades before houses() draws them. The Avenue's
   // affected map is populated during that draw, too late to decide ownership.
@@ -778,6 +793,9 @@ async function buildBlock(seq, x, y, force) {
     g.userData.underpass = true;
     drawUnderpass(g, terrain);
     drawSciencePlaza(g, terrain);
+    const base = g.userData.scienceBase = scienceMesh.position.y;
+    drawEastApproach(g, terrain, base);
+    drawWestApproach(g, terrain, base);
   }
   groundMats = street?.mats ?? nextMats;
   if (!state.plain) {
@@ -1537,7 +1555,9 @@ function draw() {
     const hall = solids?.userData.hall;
     const stair = hall && stairHeight(s.x, s.y);
     const road = ground?.userData.underpass ? roadLevel(terrain, s.x, s.y, lowerRoad || !foot) : null;
-    const level = road ?? (stair == null ? terrain.elevationAt(s.x, s.y) : hall.position.y + stair - .35);
+    const base = ground?.userData.scienceBase;
+    const landing = base == null ? null : eastApproachLevel(terrain, s.x, s.y, base) ?? westApproachLevel(terrain, s.x, s.y, base);
+    const level = road ?? (landing != null ? landing - .35 : stair == null ? terrain.elevationAt(s.x, s.y) : hall.position.y + stair - .35);
     const eyeY = level + reviewLift + (riding ? BIKE_EYE_HEIGHT + bike.bob : WALK_EYE_HEIGHT);
     cam.up.set(0, 1, 0);
     // Keep the eye at the same elevation when comparing the two views.
@@ -2396,7 +2416,7 @@ function describe(b) {
     clean(science ? "Science Center · Zimmer Hall" : hall ? "Memorial Hall" : foundry ? "The Foundry · " + site : landmark ? landmark.title : redrawn ? redrawn.name || site : site) +
     "</h2>" +
     (redrawn ? '<p class="campusLinks"><a href="' + clean(redrawn.source) + '" target="_blank" rel="noopener">See the drawings and photos ↗</a></p>' : "") +
-    (science ? '<p class="campusLinks"><a href="#science-plaza">Science Center Plaza →</a> <a href="#underpass">Cambridge Street underpass →</a></p>' : '') +
+    (science ? '<p class="campusLinks"><a href="#science-plaza">Science Center Plaza →</a> <a href="#science-south">Main doors →</a> <a href="#science-east">Oxford Street →</a> <a href="#science-west">West steps →</a> <a href="#science-north">North doors →</a> <a href="#underpass">Cambridge Street underpass →</a></p>' : '') +
     (hall ? '<p class="campusLinks"><a href="#portico">West portico →</a> <a href="#loker">Loker Commons stairs →</a> <a href="#sanders">Sanders Theatre →</a></p>' : '') +
     (landmark ? '<p class="campusLinks"><a href="' + landmark.url + '">Explore ' + landmark.place +
       ' in 3D →</a>' + (landmark.id === "668-32" ?
@@ -3060,6 +3080,16 @@ function controls(locate) {
     if (value && foot && solids?.userData.hall && porticoStep(foot, [0, 0]) && walls.inside(...foot))
       foot = [hallViews.portico.x, hallViews.portico.y];
     state.plain = value;
+    // A recessed entry may fall inside the solid municipal footprint.
+    if (value && foot && ground?.userData.scienceBase != null && near(byRow.get(scienceRow).box, ...foot, 0) && walls.inside(...foot)) {
+      const distance = v => Math.hypot(foot[0] - v.x, foot[1] - v.y);
+      const view = ["science-south", "science-west", "science-east", "science-north"]
+        .map(k => scienceViews[k]).sort((a, b) => distance(a) - distance(b))[0];
+      foot = [view.x, view.y];
+      pos = nav.nearest(...foot);
+      state.yaw = view.yaw;
+      state.tilt = view.tilt;
+    }
     updateLink();
     showMode();
     setWalk(false);
@@ -3392,7 +3422,9 @@ async function start() {
     },
     view: () => state.roof ? null : [(state.yaw / rad) % 360, state.tilt / rad],
   });
-  walls = createWalls(B);
+  const center = byRow.get(scienceRow);
+  const entrances = scienceWalls(center);
+  walls = createWalls(B, 100, b => b === center && ground?.userData.scienceBase != null && !state.plain ? entrances[3] : b[3]);
   home = P.findIndex((p) => p[2] === "F_766939_2960510");
   $("loading").textContent = "Matching roof geometry to building footprints…";
   async function locate() {

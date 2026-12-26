@@ -1,6 +1,9 @@
 // Science Center / Zimmer Hall. Registration and limitations in walk/SCIENCE-CENTER.md.
 // Feet in the pilot's frame, with local +x toward Oxford Street and +z toward the plaza.
 import * as T from "three";
+import { drawDoors, entranceSign } from "./science-doors.mjs";
+import { drawEastEntry } from "./science-east-entry.mjs";
+import { drawWestEntry } from "./science-west-entry.mjs";
 export const scienceRow = 8498;
 export const isScienceCenter = (b) => b?.[4] === scienceRow && b[0] === "266-18" && b[2] === "BLDG";
 const frame = [-1268.529, 582.2708, 1.844187689 - Math.PI / 2];
@@ -16,7 +19,14 @@ const concrete = 0xb1a798,
 const glazing = [0x344555, 0x425566, 0x4a6271, 0x364350, 0x585961, 0x354956];
 const sides = [-1, 1];
 
-function draw() {
+function draw(graded) {
+  const panels = [],
+    glassIndices = [];
+  function pane(...corners) {
+    const i = panels.length / 3;
+    for (const pt of corners) panels.push(...pt);
+    glassIndices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
   const pos = [],
     col = [],
     index = [],
@@ -144,34 +154,21 @@ function draw() {
   block(-9.8, 46.3, -47, 59, 15, 31.6, aggregate);
   wall(-9.8, -47, -9.8, 129.8).glass(16.28, 29.35, 49, "rib");
   wall(46.3, 59, 46.3, -47).glass(16.28, 29.35, 29, "rib");
-  block(-9.8, 46.3, -47, 115, -5, 15, dark);
+  block(-9.8, 46.3, -47, 110, -5, 15, dark);
+  block(20, 46.3, 110, 123, -5, 15, dark);
+  wall(29.8, 123, 46.3, 123).glass(-4, 14.8, 4, "entry");
   block(46.3, 202, 59, 123, -5, 15, dark);
   wall(46.3, 123, 202, 123).glass(-5, 14.8, 33, "entry");
-  wall(-9.8, 101, -9.8, 115).glass(-4, 14.8, 4, "entry");
-  wall(46.3, 115, 46.3, -1).glass(-2, 14.8, 26, "ribbon");
+  wall(-9.8, 101, -9.8, 123).glass(-4, 14.8, 5, "entry");
+  wall(46.3, 123, 46.3, -1).glass(-2, 14.8, 26, "ribbon");
   wall(202, 59, 46.3, 59).glass(-2, 14.8, 34, "ribbon");
   wall(202, 123, 202, 59).glass(-4, 14.8, 17, "rib");
-  for (let i = 0; i < 9; i++) {
-    const x = i === 0 ? -4 : 2 + i * 24;
-    block(x - 1, x + 1, 125, 127, -5, 15, concrete);
+  for (let i = 0; i < 7; i++) {
+    const x = 39 + i * 26;
+    block(x - 0.7, x + 0.7, 122, 124, -5, 15, concrete);
+    block(x - 0.7, x + 0.7, 120, 129.76, 13.53, 14.98, concrete);
   }
-  // Deep entrance reveal and metal-framed vestibule under the sunshades.
-  function doors(x, z) {
-    const d = wall(x - 10, z, x + 10, z);
-    d.slab(-0.9, 20.9, -4, 8.82, -1.2, 0.18, dark);
-    for (let i = 0; i < 6; i++) {
-      const a = (i * 20) / 6;
-      d.panel(a + 0.14, a + 3.2, -2, 7.29, 0.24, 0x293a40);
-      d.slab(a, a + 0.14, -2, 7.45, 0.19, 0.42, cap);
-      d.panel(a, a + 3.31, 1.85, 2.13, 0.43, red);
-      d.slab(a + (i % 2 ? 0.35 : 2.92), a + (i % 2 ? 0.47 : 3.04), 1.29, 3.71, 0.26, 0.6, edge);
-    }
-    d.slab(-1, 21, 8.76, 9.6, -1.2, 3.9, dark);
-    d.panel(-1, 21, 8.71, 8.82, 3.91, edge);
-    for (const u of [1, 19]) d.slab(u - 0.068, u + 0.068, 9.6, 15, 3.23, 3.38, shade);
-  }
-  wall(-9.8, 115, 46.3, 115).glass(-2, 14.9, 14, "entry");
-  doors(11, 116);
+  drawDoors({ wall, block, face, pane, graded });
   block(-31, -9.8, 94, 101, -5, 18.85, shade);
   wall(-31, 101, -9.8, 101).glass(-3, 16.5, 5, "entry");
   block(-31, -9.8, 94, 130, 16, 19, concrete);
@@ -181,7 +178,10 @@ function draw() {
   function addition(a, b, z, Z, levels) {
     const floor = 14.95;
     block(a, b, z, Z, -5, levels * floor, 0x7798a1);
-    for (const W of [wall(a, Z, b, Z), wall(b, Z, b, z), wall(b, z, a, z), wall(a, z, a, Z)]) {
+    const facades = [wall(b, z, a, z), wall(a, z, a, Z)];
+    if (a !== -201) facades.push(wall(a, Z, b, Z));
+    if (b !== 202) facades.push(wall(b, Z, b, z));
+    for (const W of facades) {
       for (let i = 0; i < levels; i++) {
         W.glass(i ? i * floor : -4, (i + 1) * floor - 1.25, Math.round(W.w / 3.22), "teal");
         W.slab(0, W.w, (i + 1) * floor - 1.23, (i + 1) * floor, 0, 0.44, 0x90b7bc);
@@ -190,11 +190,8 @@ function draw() {
   }
   addition(143, 202, -39, 58.98, 4);
   addition(-201, -152, -108, -47, 5);
-  block(-222, -201, -69, -39, -5, 28, aggregate);
-  wall(-222, -69, -222, -39).glass(11, 27.3, 9, "teal");
-  wall(-222, -69, -222, -39).glass(-4, 10, 8, "entry");
-  wall(-222, -39, -201, -39).glass(11, 27.3, 6, "teal");
-  wall(-222, -39, -201, -39).glass(-4, 10, 6, "entry");
+  drawEastEntry({ wall, block, face, graded });
+  drawWestEntry({ wall, block, face, floor: 0.35 });
 
   // The north laboratory slab is incomplete in the pilot mesh. Its rear
   // piers follow the repeated 24 ft returns in the snapshot footprint.
@@ -258,7 +255,7 @@ function draw() {
   // Fan-shaped lecture theatres. Follow the south-west perimeter with
   // faceted aggregate panels, then raise the exposed roof trusses above it.
   const plan = [
-    [-214, -47],
+    [-201, -47],
     [-9.8, -47],
     [-9.8, 101],
     [-31, 101],
@@ -275,6 +272,8 @@ function draw() {
     [-225, 18],
     [-225, 7],
     [-214, -3],
+    [-214, -39],
+    [-201, -39],
   ];
   const pts = plan.map(([x, z]) => new T.Vector2(x, z));
   for (const f of T.ShapeUtils.triangulateShape(pts, []))
@@ -328,24 +327,162 @@ function draw() {
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
-  return geometry;
+  const glazingMesh = new T.BufferGeometry();
+  glazingMesh.setAttribute("position", new T.Float32BufferAttribute(panels, 3));
+  glazingMesh.setIndex(glassIndices);
+  glazingMesh.computeVertexNormals();
+  return { geometry, glazingMesh };
 }
 
-let template;
-export function createScienceCenter() {
+const templates = new Map();
+export function createScienceCenter(graded = true, finishGlass) {
   const group = new T.Group();
   group.name = "Science Center";
   group.userData.ownFoundation = true;
   group.rotation.y = frame[2];
   group.position.set(frame[0], 0.35, frame[1]);
-  template ??= draw();
+  if (!templates.has(graded)) templates.set(graded, draw(graded));
+  const { geometry, glazingMesh } = templates.get(graded);
   const mesh = new T.Mesh(
-    template.clone(),
+    geometry.clone(),
     new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
   );
   mesh.name = "Science Center · exterior";
   mesh.userData.landmarkRow = scienceRow;
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
+  const mat = new T.MeshLambertMaterial({
+    color: 0x69858b,
+    side: T.DoubleSide,
+    transparent: true,
+    opacity: 0.36,
+    depthWrite: false,
+  });
+  finishGlass?.(mat);
+  const glass = new T.Mesh(glazingMesh.clone(), mat);
+  glass.name = "Science Center · entrance glass";
+  glass.userData.landmarkRow = scienceRow;
+  group.add(glass);
+  const label = entranceSign();
+  if (label) {
+    label.userData.landmarkRow = scienceRow;
+    label.position.y = (graded ? -1.09 : 0.18) + 8.3;
+    group.add(label);
+  }
   return group;
+}
+
+// The mapped roofline would stop walkers outside the recessed entrances.
+// Substitute the ground-floor returns on the local collision copy only.
+export function scienceWalls(b) {
+  if (!isScienceCenter(b)) return b;
+  const [east, south, angle] = frame,
+    c = Math.cos(angle),
+    s = Math.sin(angle);
+  const point = ([x, z]) => [10 * (east + c * x + s * z), 10 * (-south + s * x - c * z)];
+  const [[outline, ...holes], ...rest] = b[3];
+  const ring = outline.slice();
+  function replace(start, end, points) {
+    const find = (p) => {
+      const [a, b] = point(p);
+      return ring.findIndex((v, i) => i % 2 === 0 && Math.hypot(a - v, b - ring[i + 1]) < 8);
+    };
+    const i = find(start),
+      j = find(end);
+    if (i >= 0 && j >= i) ring.splice(i, j - i + 2, ...points.flatMap(point));
+  }
+  replace(
+    [194, -47],
+    [202, -38],
+    [
+      [194.5, -47],
+      [194.5, -39],
+      [202, -39],
+    ],
+  );
+  replace(
+    [34, 130],
+    [-9, 130],
+    [
+      [34, 130],
+      [30, 130],
+      [30, 125.4],
+      [20, 125.4],
+      [20, 123],
+      [15.25, 123],
+      [15.25, 124],
+      [14.1, 124],
+      [14.1, 123],
+      [-8.75, 123],
+      [-8.75, 124],
+      [-9.8, 124],
+    ],
+  );
+  replace(
+    [-214, -39],
+    [-222, -59],
+    [
+      [-214, -39],
+      [-205.5, -39],
+      [-205.5, -58.5],
+      [-222, -58.5],
+    ],
+  );
+  replace(
+    [-1, -108],
+    [15, -108],
+    [
+      [-1, -108],
+      [0, -108],
+      [0, -115],
+      [14.5, -115],
+      [14.5, -108],
+      [15, -108],
+    ],
+  );
+  // Include the drop at the edge of the Oxford Street terrace, the two
+  // west stair cheeks and the center rails. Keep both ramp ends open.
+  const rails = [
+    [
+      [218.7, -56],
+      [220.27, -56],
+      [220.27, -42],
+      [218.7, -42],
+    ],
+    [
+      [218.3, -67.3],
+      [218.3, -38.6],
+      [208.4, -38.6],
+      [216.1, 58.8],
+      [216.35, 58.8],
+      [208.65, -38.3],
+      [218.65, -38.3],
+      [218.65, -67.3],
+    ],
+    [
+      [210.28, -68.4],
+      [210.42, -68.4],
+      [210.42, -58.1],
+      [210.28, -58.1],
+    ],
+    [
+      [-227, -58.88],
+      [-222, -58.88],
+      [-222, -58.2],
+      [-227, -58.2],
+    ],
+    [
+      [-227, -39.6],
+      [-214, -39.6],
+      [-214, -38.92],
+      [-227, -38.92],
+    ],
+    [
+      [-226.65, -48.97],
+      [-221.35, -48.97],
+      [-221.35, -48.82],
+      [-226.65, -48.82],
+    ],
+  ].map((points) => [points.flatMap(point)]);
+  return Object.assign([...b], { 3: [[ring, ...holes], ...rest, ...rails], box: b.box });
 }

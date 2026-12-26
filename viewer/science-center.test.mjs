@@ -82,12 +82,20 @@ test("the plaza portal sits behind its canopy, with a clear approach and grounde
       hall.localToWorld(new Vector3(x, y, z)),
       new Vector3(dx, dy, dz).transformDirection(hall.matrixWorld),
     ).intersectObject(hall)[0];
-  for (const x of [4, 11, 18]) {
-    const door = ray(x, 4, 150, 0, 0, -1);
-    assert.ok(door.distance > 33 && door.distance < 34);
-    assert.ok(ray(x, 4, 119, 0, 1, 0).distance < 5);
+  // The new entrance occupies the full bay. Look for the curved drums
+  // behind their open mouths, then the three flat swing leaves.
+  for (const x of [-4.86, 2.9]) {
+    const axis = ray(x, 4, 150, 0, 0, -1);
+    assert.ok(Math.abs(axis.distance - 29.63) < 0.15);
+    const drum = ray(x - 3, 4, 150, 0, 0, -1);
+    assert.ok(drum.distance < axis.distance - 1.9);
   }
-  for (const x of [-4, 26]) {
-    for (const y of [-3, 14.9]) assert.ok(ray(x, y, 150, 0, 0, -1).distance < 24);
+  for (const x of [9, 12, 18]) {
+    const door = ray(x, 4, 150, 0, 0, -1);
+    assert.ok(Math.abs(door.distance - 27) < 0.02);
+    assert.ok(Math.abs(ray(x, 4, 127, 0, 1, 0).distance - 11) < 0.1);
+  }
+  for (const x of [-9.2, 14.6]) {
+    for (const y of [-3, 13]) assert.ok(ray(x, y, 150, 0, 0, -1).distance < 27);
   }
 });

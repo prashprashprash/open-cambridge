@@ -57,7 +57,7 @@ export function rejoin(walls, foot, rail, feet) {
 }
 
 // Footprint records use rings of alternating east/north tenths of a foot.
-export function createWalls(footprints, cell = 100) {
+export function createWalls(footprints, cell = 100, outline = null) {
   const grid = new Map();
   for (const f of footprints) {
     if (!SOLID.has(f[2])) continue;
@@ -80,7 +80,7 @@ export function createWalls(footprints, cell = 100) {
     for (const f of around(x, y)) {
       const b = f.box;
       if (x < b[0] - BODY || x > b[2] + BODY || y < b[1] - BODY || y > b[3] + BODY) continue;
-      for (const polygon of f[3]) {
+      for (const polygon of outline?.(f) ?? f[3]) {
         let odd = false;
         for (const r of polygon)
           for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {

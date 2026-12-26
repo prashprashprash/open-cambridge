@@ -1,0 +1,26 @@
+{
+  "title": "Science Center entrances",
+  "sources": [
+    { "name": "Chad Davis · south entrance, April 2025", "url": "https://chaddavis.photography/science-center-entrance-harvard-university/" },
+    { "name": "Harvard SEAS · first floor inset, 2019", "url": "https://seas.harvard.edu/sites/default/files/2019-11/HolidayLecture2019_Map.pdf#page=1" },
+    { "name": "Cambridge Historical Commission · west entry, existing conditions, pp. 3–5", "url": "https://www.cambridgema.gov/-/media/Files/historicalcommission/pdf/chcmeetingfiles/case5482_app.pdf#page=5" },
+    { "name": "STIMSON · Oxford Street landscape", "url": "https://www.stimsonstudio.com/harvard-science" },
+    { "name": "Leers Weinzapfel · east and west entries", "url": "https://culturenow.org/site/harvard-science-center-and-expansion" },
+    { "name": "Harvard CHSI · east ramp", "url": "https://chsi.harvard.edu/accessibility" },
+    { "name": "Leers Weinzapfel · level 1 diagram", "url": "https://www.lwa-architects.com/project/harvard-science-center-transformations-1998-2025/" }
+  ],
+  "views": [
+    { "id": "plaza", "camera": [-1210, -751, -0.27, 0.22], "check": "Main entrance from Tanner Fountain. Check the alignment of the columns, sign and white fins." },
+    { "id": "south", "camera": [-1219.552, -734.709, -0.273, 0.12], "check": "Compare the revolving doors, side doors, transom, fascia and library pier with the April 2025 photograph." },
+    { "id": "oblique", "camera": [-1243.165, -731.983, 0.377, 0.14], "check": "Look along the frontage. Check door depth, soffit and paving under the overhang." },
+    { "id": "phone", "camera": [-1222.334, -713.679, -0.423, 0.075], "device": "phone", "check": "Check the threshold, hinges and hardware at eye level in portrait." },
+    { "id": "west", "camera": [-1534.568, -603.904, 1.298, 0.11], "check": "West end of the cross-corridor. Look for an entry beneath the glass addition and a clear approach." },
+    { "id": "north", "camera": [-1298.51, -449.43, 2.869, 0.1], "check": "Check the north entry between the projecting piers, the sill and nearby path." },
+    { "id": "east", "camera": [-1044.238, -474.718, -1.844, 0.115], "check": "Oxford Street entrance. Check ramp and connection to the glazed wing." },
+    { "id": "west-angle", "camera": [-1521.08, -626.09, 0.834, 0.175], "check": "Look across the stair cheeks under the canopy toward the west doors." },
+    { "id": "oxford", "camera": [-1037.065, -496.594, -1.32, 0.18], "check": "Check the raised terrace, railings and channel glass from Oxford Street." },
+    { "id": "stairs", "camera": [-1092.86, -445.77, 2.868, 0.1], "check": "Look up the stairs along the east facade to check their connection with the landing." },
+    { "id": "landing", "camera": [-1073.43, -478.023, -2.055, 0.04], "check": "Stand on the east landing looking into the recessed entry. Check the meeting of the stair, canopy, glazed doors and ramp." },
+    { "id": "geometry", "camera": [-1219.552, -734.709, -0.273, 0.12], "mode": "geometry", "check": "Verify the untouched city footprint in Geometry mode." }
+  ]
+}
