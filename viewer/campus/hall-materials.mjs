@@ -146,7 +146,9 @@ export function hallMaterial(key) {
   if (key === "glass") map = painted(key, 256, 512, glazing);
   if (courses[key]) map = painted(key, 256, 1024, slate(key));
   if (key === "inscription")
-    map = painted(key, 1024, 160, (ctx) => {
+    map = painted(key, 1024, 256, (ctx) => {
+      ctx.save();
+      ctx.scale(1, 192 / 160);
       ctx.fillStyle = "#653a2b";
       ctx.fillRect(0, 0, 1024, 160);
       for (let i = 0; i < 3; i++) {
@@ -161,6 +163,12 @@ export function hallMaterial(key) {
         "Q V I   H I S   I N   S E D I B V S   I N S T I T V T I",
         "M O R T E M   P R O   P A T R I A   O P P E T I V E R V N T",
       ].forEach((line, i) => ctx.fillText(line, 512, 40 + i * 52, 998));
+      ctx.restore();
+      ctx.fillStyle = "#bcae9f";
+      ctx.fillRect(0, 192, 1024, 64);
+      ctx.fillStyle = "#4e4035";
+      ctx.font = "42px Georgia, serif";
+      ctx.fillText("L O K E R    C O M M O N S", 245, 239);
     });
   const material = new T.MeshLambertMaterial({ map: map ?? null, vertexColors: true, side: T.DoubleSide });
   material.userData.sharedMap = true;

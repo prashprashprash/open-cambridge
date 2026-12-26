@@ -20,6 +20,7 @@ import { bearing as riverYaw, grid as riverGrid, onBlock, sidewalk, stops } from
 import { placeView } from "./place-view.js";
 import { addHarvardSquare, drawnHere, oldPlaza, paveSquare, squareLamps, squareTrees, twinGlobe, yieldTraffic } from "./harvard-square.js";
 import { nearHarvard, squareBuilding } from "./harvard-square-data.mjs";
+import { crossesWall, stairPatch, hallViews, stairHeight } from "./campus/hall-stairs.mjs";
 import { createMemorialHall, hallRow, isMemorialHall } from "./campus/memorial-hall.mjs";
 import { addLandmarks, landmarkFor, landmarks } from "./campus/landmarks.mjs";
 import { createFoundryFront, foundryDoor, foundryLot, foundryPhoto, foundryRow, oldFence,
@@ -650,7 +651,7 @@ async function buildBlock(seq, x, y, force) {
     if (far.length || sites.length) buildings = requestBuildings(seq, { houses: far, sites }, transfer);
   }
   const riverWork = riverDesign && !state.plain ? riverPatch(x,y) : null;
-  const fittings = drawGround(g, local, water, x, y, nextMats, riverWork, along, bank, false, harvard ? twinGlobe : undefined, finish);
+  const fittings = drawGround(g, local, water, x, y, nextMats, riverWork ?? (hall ? stairPatch : null), along, bank, false, harvard ? twinGlobe : undefined, finish);
   if (finish) {
     drawTactile(g, x, y);
     rampGrades(g, x, y);
@@ -671,7 +672,7 @@ async function buildBlock(seq, x, y, force) {
   const foundry = !state.plain && hasModel(foundryRow) && group.find(isFoundry);
   const study = foundry ? { building: foundry, omitVertex: oldVestibule } : null;
   if (!state.plain) streetscape(g, streets, x, y, fixtures, (...run) =>
-    (foundry && oldFence(...run)) || oldPlaza(...run) || stationWork(frontages, ...run));
+    (hall && [1204, 3892, 3893].includes(run[0]) && run[1] === "RETWALL") || (foundry && oldFence(...run)) || oldPlaza(...run) || stationWork(frontages, ...run));
   if (foundry) h.add(createFoundryFront());
   const finishGlass = detail ? mat => reflectSky(mat, lighting.windowSky) : null;
   if (finishGlass) {
@@ -691,7 +692,10 @@ async function buildBlock(seq, x, y, force) {
     return;
   }
   const pilot = mountPilot(h, prepared?.pilot ?? buildPilot(sites), finishGlass, sharpness);
-  if (hall) h.add(createMemorialHall());
+  if (hall) {
+    h.userData.hall = createMemorialHall();
+    h.add(h.userData.hall);
+  }
   const ordinary = addLandmarks(h, hall ? group.filter(b => b !== hall) : group, state.plain);
   // Reserve named Avenue facades before houses() draws them. The Avenue's
   // affected map is populated during that draw, too late to decide ownership.
@@ -1502,7 +1506,10 @@ function draw() {
       cam.updateProjectionMatrix();
     }
     const riding = bikeActive();
-    const eyeY = terrain.elevationAt(s.x, s.y) + (riding ? BIKE_EYE_HEIGHT + bike.bob : WALK_EYE_HEIGHT);
+    const hall = solids?.userData.hall;
+    const stair = hall && stairHeight(s.x, s.y);
+    const level = stair == null ? terrain.elevationAt(s.x, s.y) : hall.position.y + stair - .35;
+    const eyeY = level + (riding ? BIKE_EYE_HEIGHT + bike.bob : WALK_EYE_HEIGHT);
     cam.up.set(0, 1, 0);
     // Keep the eye at the same elevation when comparing the two views.
     const floor = ((riverDesign&&!state.plain) || onRiverWalk()) ? walkingHeight(s.x,s.y) : 0;
@@ -1694,8 +1701,9 @@ function step(feet) {
   const prev = at();
   if (state.roof) foot = null;
   if (foot) {
-    const result = rejoin(walls, foot, nav.sample(pos), feet);
-    if (result.blocked) {
+    const rail = nav.sample(pos);
+    const result = rejoin(walls, foot, rail, feet);
+    if (result.blocked || (solids?.userData.hall && crossesWall(foot, result.foot ?? [rail.x, rail.y]))) {
       setWalk(false);
       pauseRide();
       notice("Building in the way. Use WASD to go around it or tap the map to return to the street.");
@@ -1745,6 +1753,7 @@ function roam(dir, feet) {
     from = state.roof && focusB ? focusB : [s.x, s.y],
     step = [dir[0] * feet, dir[1] * feet];
   const next = state.roof ? [from[0] + step[0], from[1] + step[1]] : walls.move(...from, ...step);
+  if (!state.roof && solids?.userData.hall && crossesWall(from, next)) return;
   if (Math.hypot(next[0] - from[0], next[1] - from[1]) < 0.0001) return;
   // Keep the nearest street current for its name, turns and guided travel.
   const road = nav.nearest(...next, { dx: Math.sin(state.yaw), dy: Math.cos(state.yaw) });
@@ -1802,7 +1811,7 @@ function frame() {
     } else if (out.moved > 1e-5) {
       const next = [out.x, out.y];
       const road = nav.nearest(...next, { dx: Math.sin(state.yaw), dy: Math.cos(state.yaw) });
-      if (road.dist <= farthest || road.dist <= nav.nearest(s.x, s.y).dist) {
+      if (!(solids?.userData.hall && crossesWall([s.x, s.y], next)) && (road.dist <= farthest || road.dist <= nav.nearest(s.x, s.y).dist)) {
         clearTurn();
         pos = road;
         foot = next;
@@ -2318,6 +2327,7 @@ function describe(b) {
     clean(hall ? "Memorial Hall" : foundry ? "The Foundry · " + site : landmark ? landmark.title : redrawn ? redrawn.name || site : site) +
     "</h2>" +
     (redrawn ? '<p class="campusLinks"><a href="' + clean(redrawn.source) + '" target="_blank" rel="noopener">See the drawings and photos ↗</a></p>' : "") +
+    (hall ? '<p class="campusLinks"><a href="#loker">Loker Commons stairs →</a> <a href="#sanders">Sanders Theatre →</a></p>' : '') +
     (landmark ? '<p class="campusLinks"><a href="' + landmark.url + '">Explore ' + landmark.place +
       ' in 3D →</a>' + (landmark.id === "668-32" ?
       ' <a href="campus/?site=mit&view=tunnels">See the tunnels →</a>' : '') + '</p>' : "") +
@@ -3328,6 +3338,13 @@ async function start() {
     if (crossing) return goPoint(crossing.x, crossing.y, "", null, false, crossing);
     const view = loc.startsWith("district=") && districtStop(loc.slice(9));
     if (view && byRow.has(view.row)) return goPoint(view.x, view.y, "", null, false, view);
+    if (Object.hasOwn(hallViews, loc) && isMemorialHall(byRow.get(hallRow))) {
+      const stop = hallViews[loc];
+      // In portrait, frame one of the two escapes on the angled walls.
+      if (loc === "sanders" && innerWidth < innerHeight && !state.roof)
+        return goPoint(stop.x, stop.y, "", null, false, { ...stop, yaw: stop.yaw - .5 });
+      return goPoint(stop.x, stop.y, "", null, false, stop);
+    }
     if (loc === "riverbend") return goPoint(-3716.99, -1971.95, "Riverbend Park", null, true);
     const point = /^point=(-?\d{1,5}),(-?\d{1,5})$/.exec(loc);
     if (point) {

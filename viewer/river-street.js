@@ -1,5 +1,6 @@
 // River reconstruction study, L9 (G-3.05). Distances in US survey feet.
 // u runs from station 31+50 toward Central Square, v is to the right.
+import { cutGround } from "./cut-ground.mjs";
 import * as T from "three";
 import { riverHardware } from "./river-hardware.js";
 
@@ -13,79 +14,11 @@ export function riverPatch(x, y) {
       return u >= 0 && u <= 600 && v > -32 && v < 29;
     },
     build(group, batches) {
-      for (const batch of Object.values(batches)) cutBlock(batch);
+      for (const batch of Object.values(batches)) cutGround(batch, local, 0, 600, -32, 29);
       streetDeck(batches);
       return riverHardware(group, grid, c, s, ramps, deckHeight, u, v);
     },
   };
-}
-
-// Cut only the illustrated ground, retaining every part of a crossing
-// triangle outside the boundary. Vertices carry the original UVs and tint.
-const planes = [
-  [1, 0, 0],
-  [-1, 0, 600],
-  [0, 1, 32],
-  [0, -1, 29],
-];
-function cutBlock(b) {
-  const { pos, uv, rgb, ix } = b;
-  const coords = [];
-  const point = (i) => (coords[i] ??= local(pos[3 * i], -pos[3 * i + 2]));
-  const result = [];
-  function emit(ids) {
-    for (let j = 2; j < ids.length; j++) result.push(ids[0], ids[j - 1], ids[j]);
-  }
-  function split(a, d, t) {
-    const index = pos.length / 3;
-    for (const [arr, n] of [
-      [pos, 3],
-      [uv, 2],
-      [rgb, 3],
-    ])
-      for (let j = 0; j < n; j++) arr.push(arr[a * n + j] * (1 - t) + arr[d * n + j] * t);
-    return index;
-  }
-  for (let i = 0; i < ix.length; i += 3) {
-    const a = ix[i],
-      d = ix[i + 1],
-      e = ix[i + 2];
-    const [ax, ay] = point(a),
-      [dx, dy] = point(d),
-      [ex, ey] = point(e);
-    if (
-      Math.max(ax, dx, ex) <= 0 ||
-      Math.min(ax, dx, ex) >= 600 ||
-      Math.max(ay, dy, ey) <= -32 ||
-      Math.min(ay, dy, ey) >= 29
-    ) {
-      result.push(a, d, e);
-      continue;
-    }
-    let ids = [a, d, e];
-    for (const [p, q, r] of planes) {
-      if (ids.length < 3) break;
-      const outside = [],
-        inside = [];
-      const side = (i) => point(i)[0] * p + point(i)[1] * q + r;
-      let last = ids.at(-1),
-        prev = side(last);
-      for (const k of ids) {
-        const dist = side(k);
-        if (prev < 0 !== dist < 0) {
-          const mid = split(last, k, prev / (prev - dist));
-          inside.push(mid);
-          outside.push(mid);
-        }
-        (dist < 0 ? outside : inside).push(k);
-        last = k;
-        prev = dist;
-      }
-      emit(outside);
-      ids = inside;
-    }
-  }
-  b.ix = result;
 }
 
 // [station, front curb offset]. Straight and flared sections read from

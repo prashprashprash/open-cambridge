@@ -2,6 +2,8 @@
 // Local feet, +x towards Sanders Theatre, +z towards Cambridge Street. Origin
 // at the center of the tower, aligned with the E-3 mesh's long roof ridge.
 import * as T from "three";
+import { drawSteps, drawEastSteps, ridgeAngle, tower } from "./hall-stairs.mjs";
+import { drawEscape } from "./sanders.mjs";
 import { hallMaterial } from "./hall-materials.mjs";
 
 export const hallRow = 8306;
@@ -63,19 +65,20 @@ function drawHall() {
       key === "brick" ? null : [0, 0, 1, 0, 1, repeat, 0, repeat],
     );
   }
-  function box(x, y, z, w, h, d, color, key = "trim") {
+  function box(x, y, z, w, h, d, color, key = "trim", back = true) {
     const l = x - w / 2,
       r = x + w / 2,
       b = z - d / 2,
       f = z + d / 2,
       t = y + h;
     panel(x, y, f, w, h, color, key);
-    surface(key, color, [
-      [r, y, b],
-      [l, y, b],
-      [l, t, b],
-      [r, t, b],
-    ]);
+    if (back)
+      surface(key, color, [
+        [r, y, b],
+        [l, y, b],
+        [l, t, b],
+        [r, t, b],
+      ]);
     surface(key, color, [
       [l, y, b],
       [l, y, f],
@@ -195,8 +198,19 @@ function drawHall() {
   }
   function teeth(x, y, z, w, count) {
     panel(x, y - 0.5, z, w, 0.72, shadow);
+    // The dentils meet the wall. Omit the buried back faces.
     for (let i = 0; i < count; i++)
-      box(x + w * ((i + 0.5) / count - 0.5), y - 0.64, z + 0.13, (w / count) * 0.56, 0.76, 0.4, sandstone);
+      box(
+        x + w * ((i + 0.5) / count - 0.5),
+        y - 0.64,
+        z + 0.13,
+        (w / count) * 0.56,
+        0.76,
+        0.4,
+        sandstone,
+        "trim",
+        false,
+      );
   }
   function band(x, y, z, w) {
     panel(x, y - 0.38, z, w, 0.45, brown);
@@ -241,7 +255,10 @@ function drawHall() {
   }
 
   // Annenberg Hall. Individual buttresses break up the long stained-glass wall.
-  masonry(-109, 0, 0, 182, 45, 66.6);
+  // Leave a real recess behind the seven arches in the west wall.
+  masonry(-106, 0, 0, 176, 45, 66.6);
+  masonry(-197, 19, 0, 6, 26, 66.6);
+  for (const side of sides) masonry(-197, 0, side * 26.8, 6, 19, 13);
   pitched(-109, 0, 182, 66.6, 45, 41, "nave");
   for (let i = 0; i < 76; i++) box(-199 + 2.13 * i, 86, 0, 0.88, 0.94, 0.54, buff);
   for (const side of sides)
@@ -273,6 +290,16 @@ function drawHall() {
       wall(x, 7, pi / 2, () => pitched(0, 0, 15.4, 20, 24, 12, "spire"));
       arch(x, 2, 14.68, 9.4, 18, 1.14, sandstone, false);
       band(x, 22.6, 14.65, 20);
+      box(x, -1.52, 15.52, 13.6, 2.02, 2.1, 0xb2a597);
+      masonry(x, -1.52, 7, 19.7, 1.52, 15);
+      box(x, 0.5, 14.99, 13.6, 0.54, 1.18, 0xc7b49f);
+      for (const sign of sides) {
+        const u = x + sign * 2.17;
+        panel(u, 1, 14.8, 4.16, 10.4, 0x532f25);
+        panel(u, 5.2, 14.84, 3.53, 5.72, 0x293236);
+        panel(u, 1.48, 14.84, 3.53, 3.25, 0x38221d);
+        box(x + sign * 0.41, 4.2, 14.95, 0.1, 1.5, 0.19, buff);
+      }
     });
 
   function rose(x, y, z, r) {
@@ -309,8 +336,73 @@ function drawHall() {
     for (const sign of sides) rose(sign * w * 0.343, y + h - 0.474 * w, z + 0.49, w * 0.09);
   }
   wall(-200, 0, -pi / 2, () => {
-    for (const h of [3, 21, 44, 67]) band(0, h, 0.12, Math.min(66, (86 - h) * 1.51));
-    greatWindow(10, 0.45, 32, 54, 5);
+    drawSteps({ surface, box, panel });
+    // Deep reveals, paired columns and pale keystones above Loker Commons.
+    const stone = 0xc8ad8d,
+      shaft = 0x966e55;
+    masonry(0, 0, -2.8, 40.6, 4.5, 5.6);
+    box(0, 4.4, -0.38, 95.5, 0.65, 1.48, stone);
+    surface("trim", pale, [
+      [-47.75, 5.05, 0.36],
+      [47.75, 5.05, 0.36],
+      [47.75, 5.54, 0],
+      [-47.75, 5.54, 0],
+    ]);
+    for (const y of [3.58, 3.93]) panel(0, y, 0.17, 95.5, 0.24, black);
+    box(0, 5, -0.61, 40.6, 0.43, 1.4, stone);
+    box(0, 18.55, -2.91, 40.6, 0.53, 6.04, 0x78513d);
+    panel(0, 4.6, -5.97, 40.6, 14, 0x2c1f1b);
+    for (const h of [1, 18.9]) band(0, h, 0.16, 95.5);
+    for (const h of [20, 44, 67]) band(0, h, 0.12, Math.min(66, (86 - h) * 1.51));
+    for (let i = 0; i < 8; i++) {
+      const u = (i - 3.5) * 5.8;
+      for (const d of [-0.72, -2.38]) {
+        for (let j = 0; j < 10; j++) {
+          const pt = (k, h) => [u + 0.51 * Math.cos((k * pi) / 5), h, d + 0.51 * Math.sin((k * pi) / 5)];
+          surface("trim", shaft, [pt(j, 6.4), pt(j, 12), pt(j + 1, 12), pt(j + 1, 6.4)]);
+        }
+        box(u, 5.4, d, 1.49, 0.96, 1.5, stone);
+        box(u, 6.28, d, 1.25, 0.33, 1.27, shaft);
+        for (const sign of sides) box(u + sign * 0.49, 12.09, d + 0.58, 0.31, 0.3, 0.38, sandstone);
+        box(u, 11.91, d, 1.27, 0.45, 1.28, shaft);
+        box(u, 12.35, d, 1.58, 0.34, 1.6, stone);
+      }
+      if (i === 7) break;
+      const mid = u + 2.9;
+      for (const sign of sides) {
+        const curve = (k, r, d) => {
+          const a = (k * pi) / 18;
+          return [
+            mid + sign * ((5.8 + r) * Math.cos(a) - 2.9),
+            12.68 + ((4.1 + r) * Math.sin(a)) / Math.sin(pi / 3),
+            d,
+          ];
+        };
+        for (let k = 0; k < 6; k++) {
+          const a = curve(k, 0, 0),
+            b = curve(k + 1, 0, 0);
+          surface("brick", white, [a, b, [b[0], 19, 0], [a[0], 19, 0]]);
+          surface("trim", stone, [a, b, curve(k + 1, 0, -3.15), curve(k, 0, -3.15)]);
+          const rim = (lo, hi, color, d) =>
+            surface("trim", color, [
+              curve(k, lo, d),
+              curve(k + 1, lo, d),
+              curve(k + 1, hi, d),
+              curve(k, hi, d),
+            ]);
+          rim(0, 0.22, pale, 0.05);
+          rim(0.72, 1.04, black, 0.06);
+          rim(1.06, 1.21, k % 2 ? brown : sandstone, 0.07);
+        }
+      }
+      surface("trim", stone, [
+        [mid - 0.37, 16.57, 0.08],
+        [mid + 0.37, 16.57, 0.08],
+        [mid + 0.57, 17.74, 0.08],
+        [mid - 0.57, 17.74, 0.08],
+      ]);
+    }
+    greatWindow(21, 0.45, 32, 45, 5);
     for (const s of sides) panel(s * 2, 69, 0.22, 2.3, 6, shadow);
     finial(0, 85.5, 0, 4);
   });
@@ -424,7 +516,17 @@ function drawHall() {
       ring(0, 67, 56.8, 2.12, 2.12, black);
       ring(0, 67, 56.87, 2.17, 0.29, buff);
       if (sign === 1) {
-        panel(0, 55, 57.4, 28, 4.5, white, "inscription");
+        surface(
+          "inscription",
+          white,
+          [
+            [-14, 55, 57.4],
+            [14, 55, 57.4],
+            [14, 59.5, 57.4],
+            [-14, 59.5, 57.4],
+          ],
+          [0, 0.25, 1, 0.25, 1, 1, 0, 1],
+        );
         teeth(0, 54.46, 56.98, 27, 42);
       }
       for (const s of sides) {
@@ -520,45 +622,28 @@ function drawHall() {
       [c, d] = rim[j + 1],
       w = Math.hypot(c - a, d - b);
     wall((a + c) / 2, (b + d) / 2, Math.atan2(b - d, c - a), () => {
-      masonry(0, 0, -1, w + 0.03, 44, 2);
-      for (const y of [3.2, 6.3, 19.5, 22, 34.5, 42.8]) band(0, y, 0.08, w);
+      const east = j >= 2 && j <= 4;
+      masonry(0, -1.6, -1, w + 0.03, 45.6, 2);
+      if (!east) for (const y of [3.2, 6.3, 19.5, 22, 34.5, 42.8]) band(0, y, 0.08, w);
       teeth(0, 41.8, 0.25, w, Math.round(w / 1.35));
-      if (j === 3) {
-        // Iron escape stair across the Quincy Street end.
-        for (const [x, y] of [
-          [0, 7],
-          [-10, 16],
-          [0, 25],
-          [0, 34],
-        ]) {
-          box(x, y, 3, 6, 0.39, 5.7, iron);
-          box(x, y + 3.5, 5.7, 6, 0.16, 0.22, iron);
-          for (let k = -3; k <= 3; k++) box(x + k, y, 5.7, 0.12, 3.5, 0.12, iron);
-        }
-        for (const sign of sides) {
-          bar(-10, 19.5, 0, 19.5 + 9 * sign, 5.6, 0.21, iron);
-          for (let k = 0; k < 12; k++) {
-            const x = (k * 10) / 12 - 10,
-              y = 16 + (sign * k * 9) / 12;
-            box(x, y, 3.8, 1, 0.22, 3.45, iron);
-            box(x, y, 5.55, 0.1, 3.53, 0.11, iron);
-          }
-        }
-        for (const x of [-1.3, 1.3]) box(x, 25, 4, 0.17, 10, 0.18, iron);
-        for (let i = 0; i < 10; i++) box(0, 25 + i, 4, 2.65, 0.15, 0.19, iron);
-      }
+      if (j === 3) drawEastSteps({ box, panel, bar, wall, surface });
+      if (east) drawEscape({ box, bar, surface, panel, band, w, iron, j, ring });
       if (j > 0 && j < 6) {
         for (const s of sides) {
-          masonry(s * (w / 2 - 1), 0, 0.5, 2.3, 42.6, 1.5);
+          masonry(s * (w / 2 - 1), -1.6, 0.5, 2.3, 44.2, 1.5);
+          if (east) continue;
           for (const y of [3.2, 19.5, 22]) box(s * (w / 2 - 1), y, 0.87, 2.44, 0.69, 1.5, buff);
           sash(s * 4.4, 8, 0.14, 3.6, 9);
         }
       }
-      masonry(0, 33, -2, 11, 11.2, 6.2);
+      const sill = east ? 29 : 33;
+      masonry(0, sill, -2, 11, 44.2 - sill, 6.2);
       gable(0, 44.2, 1.13, 11.8, 13.8);
-      arch(0, 34.8, 1.42, 6, 12, 0.64, buff);
-      panel(0, 34.8, 1.5, 0.22, 11, iron);
-      ring(0, 49.4, 1.24, 1.25, 1.25, shadow, 12);
+      if (!east) {
+        arch(0, 34.8, 1.42, 6, 12, 0.64, buff);
+        panel(0, 34.8, 1.5, 0.22, 11, iron);
+        ring(0, 49.4, 1.24, 1.25, 1.25, shadow, 12);
+      }
       finial(0, 57.5, 1, 2.3);
       for (const s of sides)
         surface(
@@ -609,8 +694,8 @@ export function createMemorialHall() {
   }
   const group = new T.Group();
   group.name = "Memorial Hall";
-  group.position.set(-777.64, 0.35, 756.05);
-  group.rotation.y = -Math.atan2(2.85, 16.98);
+  group.position.fromArray(tower);
+  group.rotation.y = -ridgeAngle;
   for (const { key, geometry } of templates) {
     const mesh = new T.Mesh(geometry.clone(), hallMaterial(key));
     mesh.name = "Memorial Hall · " + key;
