@@ -20,6 +20,18 @@ const buff = 0xcda77b,
   copper = 0x8c5740;
 const white = 0xffffff;
 
+// Measure along each wall before rotation. Adding world X and Z would
+// collapse the texture on the north wing where those changes cancel.
+function brickUV(vertices) {
+  const [a, b] = vertices;
+  if (vertices.every((p) => p[1] === a[1]))
+    return vertices.flatMap(([x, , z]) => [x / 11, z / 11]);
+  const dx = b[0] - a[0],
+    dz = b[2] - a[2],
+    length = Math.hypot(dx, dz);
+  return vertices.flatMap(([x, y, z]) => [(x * dx + z * dz) / length / 11, y / 11]);
+}
+
 // One buffer per finish. Coordinates in a facade frame are measured to
 // the right, up and out from the wall. All four elevations use the same tools.
 function drawHall() {
@@ -35,6 +47,7 @@ function drawHall() {
     point = previous;
   }
   function surface(key, color, vertices, uv) {
+    if (key === "brick") uv = brickUV(vertices);
     if (!batches.has(key)) batches.set(key, { pos: [], col: [], uv: [], index: [] });
     const batch = batches.get(key),
       start = batch.pos.length / 3;
@@ -44,7 +57,7 @@ function drawHall() {
       const p = point(x, y, z);
       batch.pos.push(...p);
       batch.col.push(tint.r, tint.g, tint.b);
-      if (!uv) batch.uv.push((p[0] + p[2]) / 11, y / 11);
+      if (!uv) batch.uv.push(0, 0);
     }
     if (uv) batch.uv.push(...uv);
     batch.index.push(start, start + 1, start + 2);
@@ -550,7 +563,8 @@ function drawHall() {
       [-130, 17.3, -95],
     ]);
     wall((x + X) / 2, (z + Z) / 2, Math.atan2(Z - z, x - X), () => {
-      panel(0, 0, 0, w, 17.3, white, "brick");
+      // Extend below the sloping paving without moving the cornice.
+      panel(0, -1.6, 0, w, 18.9, white, "brick");
       box(0, 17.2, 0, w + 0.45, 0.65, 0.75, iron);
       band(0, 14.7, 0.1, w);
       if (i === wing.length - 1) return;

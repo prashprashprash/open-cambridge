@@ -72,6 +72,24 @@ test("the illustrated exterior follows the E-3 envelope and batches by finish", 
   assert.ok(triangles < 55000);
 });
 
+test("brickwork keeps its 11-foot repeat around every corner, including the 45-degree north wing", () => {
+  const brick = createMemorialHall().getObjectByName("Memorial Hall · brick");
+  const { index, attributes: { position, uv } } = brick.geometry;
+  for (let i = 0; i < index.count; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = index.getX(i + j),
+        b = index.getX(i + ((j + 1) % 3));
+      const feet = Math.hypot(
+        position.getX(a) - position.getX(b),
+        position.getY(a) - position.getY(b),
+        position.getZ(a) - position.getZ(b),
+      );
+      const repeats = Math.hypot(uv.getX(a) - uv.getX(b), uv.getY(a) - uv.getY(b));
+      assert.ok(Math.abs(11 * repeats - feet) < 0.0001, `Distorted brickwork on edge ${a}–${b}`);
+    }
+  }
+});
+
 test("picking the tower, transept or dining hall returns the same row", () => {
   const hall = createMemorialHall();
   hall.updateMatrixWorld();
